@@ -2,6 +2,9 @@
 
 import os
 from pathlib import Path
+import time
+from typing import Any
+from urllib.error import HTTPError, URLError
 from tempfile import NamedTemporaryFile
 from urllib.parse import urlsplit
 from urllib.request import build_opener, HTTPRedirectHandler, Request
@@ -21,12 +24,13 @@ def require_https(url: str) -> str:
 
 
 class _HTTPSRedirect(HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
+    def redirect_request(self, req: Request, fp: Any, code: int, msg: str,
+                         headers: Any, newurl: str) -> Request | None:
         require_https(newurl)
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def fetch_package(url: str, destination: Path, sha256: str) -> Path:
+def _fetch_once(url: str, destination: Path, sha256: str) -> Path:
     require_https(url)
     require_sha256(sha256)
     if destination.exists() or destination.is_symlink():
@@ -49,7 +53,7 @@ def fetch_package(url: str, destination: Path, sha256: str) -> Path:
                         raise DataValidationError("The archive download exceeds the size limit.")
                     output.write(chunk)
                 if size is not None and received != int(size):
-                    raise DataValidationError("The archive download is incomplete.")
+                    raise ConnectionError("The archive download is incomplete.")
         verify_sha256(temporary, sha256)
         # Exclusive creation avoids replacing an existing download.
         os.link(temporary, destination)
@@ -57,3 +61,18 @@ def fetch_package(url: str, destination: Path, sha256: str) -> Path:
     finally:
         if temporary is not None:
             temporary.unlink(missing_ok=True)
+
+
+def fetch_package(url: str, destination: Path, sha256: str) -> Path:
+    """Retry at most three times for transport failures, never for a bad digest."""
+    attempt = 0
+    while True:
+        try:
+            return _fetch_once(url, destination, sha256)
+        except (URLError, TimeoutError, ConnectionError) as error:
+            if isinstance(error, HTTPError) and error.code not in (429, 502, 503, 504):
+                raise
+            if attempt == 2:
+                raise
+            time.sleep(0.25 * (2 ** attempt))
+            attempt += 1
