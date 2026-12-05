@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 from steel_energy_mlops.demo_compose import compose_action, preflight
 from steel_energy_mlops.demo_http import readiness
 from steel_energy_mlops.demo_replay import replay
+from steel_energy_mlops.demo_monitoring import wait_for_monitoring
 from steel_energy_mlops.release_archive import verify_package
 from steel_energy_mlops.release_download import fetch_package
 from steel_energy_mlops.release_install import install_package
@@ -36,6 +37,10 @@ def main(argv: list[str] | None = None) -> int:
     for action in ("doctor", "up", "down", "status", "ready", "replay"):
         operation = commands.add_parser(action)
         operation.add_argument("--root", type=Path, default=Path.cwd())
+    monitor = commands.add_parser("monitor", help="Wait for saved drift reports containing a replay")
+    monitor.add_argument("--root", type=Path, default=Path.cwd())
+    monitor.add_argument("--receipt", type=Path, required=True)
+    monitor.add_argument("--timeout", type=int, default=180)
     args = parser.parse_args(argv)
     try:
         digest = ""
@@ -47,6 +52,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "verify":
             verify_sha256(args.archive, digest)
             result = verify_package(args.archive)
+        elif args.command == "monitor":
+            result = wait_for_monitoring(args.root, args.receipt, args.timeout)
         elif args.command == "replay":
             result = replay(args.root)
         elif args.command == "ready":
