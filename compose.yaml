@@ -88,7 +88,7 @@ services:
       STEEL_ENERGY_MONITOR_INTERVAL_SECONDS: ${STEEL_ENERGY_MONITOR_INTERVAL_SECONDS:-60}
     stop_grace_period: 120s
     healthcheck:
-      test: ["CMD", "python", "-c", "import os; from pathlib import Path; from steel_energy_mlops.monitoring_worker import monitoring_service_healthy; raise SystemExit(0 if monitoring_service_healthy(Path('/runtime/mlflow'), int(os.environ['STEEL_ENERGY_MONITOR_INTERVAL_SECONDS'])) else 1)"]
+      test: ["CMD", "python", "-c", "import os; from pathlib import Path; from steel_energy_mlops.monitoring_health import monitoring_service_healthy; raise SystemExit(0 if monitoring_service_healthy(Path('/runtime/mlflow'), int(os.environ['STEEL_ENERGY_MONITOR_INTERVAL_SECONDS'])) else 1)"]
       interval: 10s
       timeout: 15s
       start_period: 30s
@@ -113,7 +113,7 @@ services:
       STEEL_ENERGY_MONITOR_INTERVAL_SECONDS: ${STEEL_ENERGY_MONITOR_INTERVAL_SECONDS:-60}
     stop_grace_period: 120s
     healthcheck:
-      test: ["CMD", "python", "-c", "import os; from pathlib import Path; from steel_energy_mlops.monitoring_worker import monitoring_service_healthy; raise SystemExit(0 if monitoring_service_healthy(Path('/runtime/mlflow'), int(os.environ['STEEL_ENERGY_MONITOR_INTERVAL_SECONDS']), forecast=True) else 1)"]
+      test: ["CMD", "python", "-c", "import os; from pathlib import Path; from steel_energy_mlops.monitoring_health import monitoring_service_healthy; raise SystemExit(0 if monitoring_service_healthy(Path('/runtime/mlflow'), int(os.environ['STEEL_ENERGY_MONITOR_INTERVAL_SECONDS']), forecast=True) else 1)"]
       interval: 10s
       timeout: 15s
       start_period: 30s

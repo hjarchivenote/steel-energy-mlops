@@ -1,0 +1,155 @@
+{
+  "capture_date": "2026-12-04",
+  "coverage": {
+    "coverage_counts_unchanged": true,
+    "coverage_data_sha256": "9707051987313a46ff3d11f7b08423bdbccaeb58239d04a659ba8882c5ea0dc1",
+    "coverage_percent": 99.42,
+    "measured_files": 64,
+    "source_commit": "94265ca4d8864c92d87ddaa8c16e466979d7e233",
+    "tests_rerun": false,
+    "verified_archive_sha256": "052b57ffb188354dcc3e7c2cf79ee4e86f04ac23429eeea64096b80e9ca38358"
+  },
+  "experimental_midnight_rule_deployed": false,
+  "final_test_rescored_during_capture": false,
+  "format_version": 1,
+  "images": {
+    "01-streamlit-calendar.jpg": {
+      "bytes": 40079,
+      "captured_at": "2026-12-04T10:43:23.833395+01:00",
+      "dimensions": [
+        1233,
+        450
+      ],
+      "sha256": "f29621db2bcaf2fa77443dbf627d48be2e80fda38645f232f44eadabfb7f6021"
+    },
+    "02-streamlit-forecast.jpg": {
+      "bytes": 28665,
+      "captured_at": "2026-12-04T10:46:00.153346+01:00",
+      "dimensions": [
+        1233,
+        450
+      ],
+      "sha256": "7d5c0802fb8cee7f208917525de67a7c994b6576f0bb7f5c8fd2cb6bf27ef5bb"
+    },
+    "03-streamlit-evidently.jpg": {
+      "bytes": 31485,
+      "captured_at": "2026-12-04T10:46:33.526869+01:00",
+      "dimensions": [
+        1233,
+        450
+      ],
+      "sha256": "0e334abc1c55a93cc3a9dd5aefc2114830a17da9b4e6a98a3e4e455a2c070cdf"
+    },
+    "03b-streamlit-evidently-chart.jpg": {
+      "bytes": 39624,
+      "captured_at": "2026-12-04T10:47:06.019414+01:00",
+      "dimensions": [
+        1233,
+        450
+      ],
+      "sha256": "10ccd2cc2ed5d8920157b67bc8853c5f89dc7d753075994806fb3a024025e7ae"
+    },
+    "04-api-predict.jpg": {
+      "bytes": 367775,
+      "captured_at": "2026-12-04T10:46:36.032540+01:00",
+      "dimensions": [
+        1218,
+        5195
+      ],
+      "sha256": "54ef9496eb7bbf81a30f0777ee15c4807faedb460521b2adada630dad74bdd6d"
+    },
+    "04b-api-forecast.jpg": {
+      "bytes": 446034,
+      "captured_at": "2026-12-04T10:56:50.893199+01:00",
+      "dimensions": [
+        1218,
+        5603
+      ],
+      "sha256": "cdedff0e5a75894629f81085980459135fe347fa3b96308358f3655185681e0f"
+    },
+    "05-docker-containers.jpg": {
+      "bytes": 361043,
+      "captured_at": "2026-12-04T10:47:36.371342+01:00",
+      "dimensions": [
+        2540,
+        1440
+      ],
+      "sha256": "e8ae8a272f59cb942df4e0e7be8430a38ef69858297ac1d15a558e9e9054af2b"
+    },
+    "06-mlflow-registry.jpg": {
+      "bytes": 40558,
+      "captured_at": "2026-12-04T10:46:58.277916+01:00",
+      "dimensions": [
+        1233,
+        450
+      ],
+      "sha256": "630419457cb50dbc261519c17a058f88e9dd4e9efebec52ab8f5fbd4cf4f49b3"
+    },
+    "07-mlflow-experiments.jpg": {
+      "bytes": 44324,
+      "captured_at": "2026-12-04T10:47:55.029571+01:00",
+      "dimensions": [
+        1233,
+        450
+      ],
+      "sha256": "6e3eb21cab5e04087929375e824dc5d734f812a5391f14c543638a6770418b94"
+    },
+    "08-test-results.jpg": {
+      "bytes": 44232,
+      "captured_at": "2026-12-04T10:55:12.208289+01:00",
+      "dimensions": [
+        1233,
+        450
+      ],
+      "sha256": "2d29591b21f1e148f4cc13ee7d190807eefa44dda003d9c552142348cb1d55d7"
+    },
+    "09-test-coverage.jpg": {
+      "bytes": 418175,
+      "captured_at": "2026-12-04T10:55:39.823421+01:00",
+      "dimensions": [
+        1218,
+        2042
+      ],
+      "sha256": "6410db84cb59aeff86155d514e52713caa68f3d810688ca0888e7ad1d941eb93"
+    }
+  },
+  "model_training_performed_during_capture": false,
+  "monitoring_worker_heartbeats": {
+    "forecast_monitoring_service.json": {
+      "heartbeat_age_seconds": 1.7987732887268066,
+      "kind": "forecast",
+      "model_name": "steel-energy-history-15min",
+      "monitor_run_id": "43f15fe143b043c4b757473675050459",
+      "status": "skipped_unchanged",
+      "updated_at": 1796378527.5751045
+    },
+    "monitoring_service.json": {
+      "heartbeat_age_seconds": 2.191178798675537,
+      "model_name": "steel-energy-calendar",
+      "monitor_run_id": "efe1d0fd555047f49aecaf3a26691783",
+      "status": "skipped_unchanged",
+      "updated_at": 1796378527.182491
+    }
+  },
+  "quality_checks_passed_on": "2026-12-03",
+  "quality_log_sha256": "be1739d8a9a76c00901c9d575231075e4f53284b403f8db5d02f9007f27e64de",
+  "restored_from": {
+    "model_version": "1",
+    "publication_run_id": "6851b0eb09fd465c82c76c6a46866de9",
+    "seed_sha256": "fac82dc6d118357724086ac4bde1be3feb5ce88bd6ec88e4e36d381d56a9f636"
+  },
+  "runtime_model_name": "steel-energy-history-15min",
+  "runtime_model_version": "1",
+  "runtime_project": "steel-energy-demo-94265ca",
+  "runtime_publication_run_id": "e026972b7514421287477ad222e03b00",
+  "runtime_services": {
+    "steel-energy-demo-94265ca-api-1": "Up 19 hours (healthy)",
+    "steel-energy-demo-94265ca-dashboard-1": "Up 19 hours (healthy)",
+    "steel-energy-demo-94265ca-mlflow-1": "Up 19 hours (healthy)",
+    "steel-energy-demo-94265ca-monitor-1": "Up 19 hours (unhealthy)",
+    "steel-energy-demo-94265ca-monitor-forecast-1": "Up 19 hours (unhealthy)"
+  },
+  "timezone": "Europe/Budapest",
+  "unresolved_runtime_issue": "Both monitoring health-check commands exceeded 15 seconds despite fresh worker heartbeats. Correct before claiming final runtime readiness.",
+  "verified_code_commit": "94265ca4d8864c92d87ddaa8c16e466979d7e233"
+}

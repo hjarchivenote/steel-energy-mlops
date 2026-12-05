@@ -14,9 +14,11 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from steel_energy_mlops.data import DataValidationError
 from steel_energy_mlops.forecast_monitoring import monitor_forecasts
+from steel_energy_mlops.monitoring_health import monitoring_service_healthy
 from steel_energy_mlops.monitoring import monitor_predictions, validate_monitor_options
 
 LOGGER = logging.getLogger(__name__)
+__all__ = ["monitoring_service_healthy", "watch_monitoring"]
 
 
 def _write_status(workspace: Path, state: dict[str, Any]) -> None:
@@ -26,18 +28,6 @@ def _write_status(workspace: Path, state: dict[str, Any]) -> None:
     temporary = path.with_suffix(f".{uuid4().hex}.tmp")
     temporary.write_text(json.dumps({"updated_at": time.time(), **state}, allow_nan=False), encoding="utf-8")
     temporary.replace(path)
-
-
-def monitoring_service_healthy(workspace: Path, interval_seconds: int = 60, forecast: bool = False) -> bool:
-    try:
-        name = "forecast_monitoring_service.json" if forecast else "monitoring_service.json"
-        state = json.loads((workspace / name).read_text(encoding="utf-8"))
-        age = time.time() - state["updated_at"]
-        return (type(state["updated_at"]) in (int, float) and 0 <= age <= max(180, interval_seconds * 3)
-                and state["status"] in ("updated", "skipped_unchanged", "skipped_busy")
-                and (not forecast or state.get("kind") == "forecast"))
-    except (OSError, ValueError, KeyError, TypeError):
-        return False
 
 
 def watch_monitoring(

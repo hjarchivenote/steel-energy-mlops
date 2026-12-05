@@ -427,6 +427,8 @@ A workspace-wide `monitoring.lock` serializes manual and automatic reports. Busy
 
 `STEEL_ENERGY_MONITOR_INTERVAL_SECONDS` sets the Compose polling interval, from 1 to 3,600 seconds. The worker handles shutdown signals, records an atomic heartbeat in `monitoring_service.json`, and becomes unhealthy when its last check failed, is waiting to retry a failure, or its heartbeat is stale. The dashboard keeps its read-only mount.
 
+Both Compose worker health checks read those heartbeat files through `monitoring_health`, which imports only the Python standard library. Probing health no longer initializes MLflow, Evidently, model libraries or GitPython in a new process every ten seconds. The existing 15-second deadline and stale/error rejection rules are retained. The worker module still exports the same health function for compatibility. A regression test runs the actual Compose probe commands in fresh Python processes with analytics imports blocked, verifying that a fresh successful worker passes and an error state still fails for each service.
+
 For a one-off change-aware refresh in the activated local environment:
 
 ```bash
@@ -572,6 +574,24 @@ V E, S., Shin, C., & Cho, Y. (2021). *Steel Industry Energy Consumption* [Datase
 
 The coursework CSV is a sampled and date-sorted adaptation of this dataset. The dataset license applies to the source data and its adaptation.
 
+## Execution screenshots
+
+Screenshots in [`docs/screenshots/`](docs/screenshots/) were captured on 4 December 2026 from the runnable demo built from code revision `94265ca`. The API, MLflow and Streamlit use ports 18010, 15011 and 18511. The demo restores the frozen history/calendar pair from source publication `6851b0eb09fd465c82c76c6a46866de9`; its fresh registry calls that pair version 1. These are execution and monitoring records, not a new accuracy evaluation or evidence that the experimental midnight rule was deployed.
+
+| Requirement | Actual screen |
+| --- | --- |
+| MLflow model registry | [Both deployed models and champion aliases](docs/screenshots/06-mlflow-registry.jpg) |
+| MLflow experiment tracking | [Restored forecast publication run](docs/screenshots/07-mlflow-experiments.jpg) |
+| REST API in operation | [Swagger POST /predict request and HTTP 200 response](docs/screenshots/04-api-predict.jpg); [POST /forecast with history and midnight fallback](docs/screenshots/04b-api-forecast.jpg) |
+| Docker containers in operation | [Demo services running in Docker Desktop](docs/screenshots/05-docker-containers.jpg) |
+| Streamlit dashboard | [Calendar snapshot](docs/screenshots/01-streamlit-calendar.jpg) and [forecast routes: 741 history / 9 fallback](docs/screenshots/02-streamlit-forecast.jpg) |
+| Embedded Evidently report | [Drift summary](docs/screenshots/03-streamlit-evidently.jpg) and [reference/current chart](docs/screenshots/03b-streamlit-evidently-chart.jpg) |
+| Python tests and quality checks | [Original pre-commit results for revision 94265ca](docs/screenshots/08-test-results.jpg); [99.42% combined source/test branch coverage](docs/screenshots/09-test-coverage.jpg) |
+
+The test-results image displays the saved checks that passed on 3 December 2026, including the Docker HTTP smoke test and both 95% coverage gates. The coverage HTML was rendered from the unchanged saved coverage data and the checksum-verified source in that demo ZIP; the report-generation date is not a new test-run date. Capturing the evidence did not rerun training or the final test assessment. [The evidence manifest](docs/screenshots/evidence.json) records image checksums, code/model identities and capture provenance; [the original quality-check log](docs/screenshots/pre-commit-results-94265ca.txt) supports the test screenshot.
+
+Monitoring replays historical requests and assesses input/prediction distributions, not current factory operation or forecast accuracy. Docker Desktop could not display CPU/memory statistics in that capture. A later check of that older demo found fresh monitoring heartbeats alongside health probes exceeding 15 seconds. This prompted the dependency-free health probes described above; the captured revision `94265ca` predates that fix. The historical screenshot records running processes, not five passed health checks of the corrected build. The one-shot initializer containers have exited normally. Airflow is optional and is not implemented.
+
 ## Repository layout
 
 ```text
@@ -585,7 +605,7 @@ steel-energy-mlops/
 ├── tests/                   # Synthetic unit and integration tests; no data download needed
 ├── dashboard/               # Thin Streamlit entry point
 ├── dags/                    # Reserved for optional Airflow workflows
-├── docs/screenshots/        # Reserved for screenshots of the running system
+├── docs/screenshots/        # Captured runtime, API, MLflow, monitoring and test screens
 ├── .github/workflows/       # Automated quality checks on pushes and pull requests
 ├── dvc.yaml / dvc.lock      # Reproducible preparation stage and artifact hashes
 ├── pyproject.toml           # Package, CLI, pytest, coverage, and Pyright configuration
@@ -597,7 +617,7 @@ steel-energy-mlops/
 └── README.md
 ```
 
-The Airflow and screenshot directories remain placeholders. Submission PDFs and ZIP archives are kept locally in the ignored `submission/` directory.
+The Airflow directory remains a placeholder. Submission PDFs and ZIP archives are kept locally in the ignored `submission/` directory.
 
 ## Data version control
 
