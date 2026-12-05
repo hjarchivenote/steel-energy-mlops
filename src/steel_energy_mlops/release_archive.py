@@ -5,12 +5,17 @@ import json
 from pathlib import Path, PurePosixPath
 import re
 import stat
+import unicodedata
 from typing import Any
 import zipfile
 
 from steel_energy_mlops.data import DataValidationError
 
 PREFIX = "steel-energy-mlops/"
+MAX_FILES = 2000
+MAX_FILE_BYTES = 64 * 1024 * 1024
+MAX_TOTAL_BYTES = 256 * 1024 * 1024
+MAX_MANIFEST_BYTES = 2 * 1024 * 1024
 
 
 def _sha(data: bytes) -> str:
@@ -19,7 +24,8 @@ def _sha(data: bytes) -> str:
 
 def _safe(name: str) -> bool:
     path = PurePosixPath(name)
-    return (str(path) == name and not path.is_absolute() and ".." not in path.parts and "\\" not in name
+    return (not any(ord(char) < 32 or char == ":" for char in name)
+            and str(path) == name and not path.is_absolute() and ".." not in path.parts and "\\" not in name
             and not set(path.parts) & {".git", ".venv", "__pycache__", "mlruns", "mlartifacts"}
             and path.suffix not in (".db", ".sqlite", ".sqlite3", ".pem", ".key")
             and (not path.name.startswith(".env") or path.name == ".env.example"))
@@ -50,10 +56,21 @@ def verify_package(path: Path) -> dict[str, Any]:
 def _verify_package(path: Path) -> dict[str, Any]:
     """Verify complete membership and hashes before extracting or starting a demo."""
     with zipfile.ZipFile(path) as archive:
+        entries = archive.infolist()
+        if (len(entries) > MAX_FILES or any(info.file_size > MAX_FILE_BYTES for info in entries)
+                or sum(info.file_size for info in entries) > MAX_TOTAL_BYTES
+                or any(info.flag_bits & 1 or info.is_dir()
+                       or stat.S_IFMT(info.external_attr >> 16) not in (0, stat.S_IFREG) for info in entries)):
+            raise DataValidationError("The demo archive exceeds resource limits or contains special entries.")
         names = archive.namelist()
+        portable_names = {unicodedata.normalize("NFC", name).casefold() for name in names}
+        if len(portable_names) != len(names):
+            raise DataValidationError("The demo archive contains conflicting portable filenames.")
         if (len(set(names)) != len(names) or any(not name.startswith(PREFIX) for name in names)
                 or any(stat.S_ISLNK(info.external_attr >> 16) for info in archive.infolist())):
             raise DataValidationError("The demo archive has duplicate entries or an unexpected root.")
+        if archive.getinfo(PREFIX + "release-manifest.json").file_size > MAX_MANIFEST_BYTES:
+            raise DataValidationError("The demo manifest exceeds its size limit.")
         manifest = _manifest(archive.read(PREFIX + "release-manifest.json"))
         files = manifest["files"]
         if set(names) != {PREFIX + name for name in (*files, "release-manifest.json")}:

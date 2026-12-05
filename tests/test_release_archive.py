@@ -1,4 +1,5 @@
 import json
+import stat
 import zipfile
 
 import pytest
@@ -78,4 +79,42 @@ def test_missing_manifest_and_missing_archive_fail_cleanly(tmp_path):
     with zipfile.ZipFile(path, "w"):
         pass
     with pytest.raises(DataValidationError):
+        verify_package(path)
+
+
+@pytest.mark.parametrize("limit,value", [("MAX_FILES", 1), ("MAX_FILE_BYTES", 2),
+                                         ("MAX_TOTAL_BYTES", 3), ("MAX_MANIFEST_BYTES", 2)])
+def test_archive_expansion_is_bounded_before_payload_reads(tmp_path, monkeypatch, limit, value):
+    from steel_energy_mlops import release_archive
+    path = tmp_path / "fixture.zip"
+    make_archive(path)
+    monkeypatch.setattr(release_archive, limit, value)
+    with pytest.raises(DataValidationError, match="limit"):
+        verify_package(path)
+
+
+@pytest.mark.parametrize("name", ["../escape", "bad:drive", "bad\nname", "folder/", "back\\slash"])
+def test_unsafe_install_names_are_rejected(tmp_path, name):
+    path = tmp_path / "fixture.zip"
+    make_archive(path, {name: b"x"})
+    with pytest.raises(DataValidationError):
+        verify_package(path)
+
+
+@pytest.mark.parametrize("mode", [stat.S_IFLNK, stat.S_IFIFO, stat.S_IFSOCK])
+def test_special_archive_entries_are_rejected(tmp_path, mode):
+    path = tmp_path / "fixture.zip"
+    info = zipfile.ZipInfo(PREFIX + "special")
+    info.external_attr = (mode | 0o600) << 16
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr(info, b"x")
+    with pytest.raises(DataValidationError):
+        verify_package(path)
+
+
+@pytest.mark.parametrize("names", [("code.py", "CODE.py"), ("caf\u00e9.py", "cafe\u0301.py")])
+def test_filenames_cannot_collide_on_case_insensitive_or_unicode_filesystems(tmp_path, names):
+    path = tmp_path / "fixture.zip"
+    make_archive(path, {name: b"fixture" for name in names})
+    with pytest.raises(DataValidationError, match="conflicting"):
         verify_package(path)
