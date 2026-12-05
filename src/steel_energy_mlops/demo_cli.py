@@ -9,6 +9,7 @@ from urllib.error import URLError
 from urllib.parse import urlsplit
 
 from steel_energy_mlops.demo_compose import compose_action, preflight
+from steel_energy_mlops.demo_http import readiness
 from steel_energy_mlops.release_archive import verify_package
 from steel_energy_mlops.release_download import fetch_package
 from steel_energy_mlops.release_install import install_package
@@ -31,7 +32,7 @@ def main(argv: list[str] | None = None) -> int:
     install_digest.add_argument("--sha256")
     install_digest.add_argument("--checksum-file", type=Path)
     install.add_argument("--destination", type=Path, required=True)
-    for action in ("doctor", "up", "down", "status"):
+    for action in ("doctor", "up", "down", "status", "ready"):
         operation = commands.add_parser(action)
         operation.add_argument("--root", type=Path, default=Path.cwd())
     args = parser.parse_args(argv)
@@ -45,6 +46,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "verify":
             verify_sha256(args.archive, digest)
             result = verify_package(args.archive)
+        elif args.command == "ready":
+            result = readiness(args.root)
         elif args.command in ("doctor", "up", "down", "status"):
             result = preflight(args.root) if args.command == "doctor" else compose_action(args.root, args.command)
         else:
