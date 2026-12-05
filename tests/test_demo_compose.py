@@ -1,4 +1,5 @@
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -78,3 +79,16 @@ def test_cli_exposes_scoped_operations(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(demo_cli, "compose_action", failure)
     assert demo_cli.main(["status", "--root", str(tmp_path)]) == 1
     assert "failed" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("action", ["up", "status", "down"])
+def test_relative_installation_path_remains_valid_after_changing_child_directory(tmp_path, monkeypatch, action):
+    root = installed_demo(tmp_path)
+    calls = fake_docker(monkeypatch)
+    monkeypatch.chdir(tmp_path)
+    compose.compose_action(Path(root.name), action)
+    command, kwargs = calls[-1]
+    assert command[command.index("--project-directory") + 1] == str(root)
+    assert command[command.index("--env-file") + 1] == str(root / ".env")
+    assert command[command.index("-f") + 1] == str(root / "compose.yaml")
+    assert kwargs["cwd"].resolve() == root

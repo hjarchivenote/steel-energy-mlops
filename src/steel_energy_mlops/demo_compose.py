@@ -11,6 +11,7 @@ from steel_energy_mlops.demo_config import PORTS, compose_environment, load_demo
 
 
 def _command(root: Path, settings: dict[str, str]) -> list[str]:
+    root = root.resolve()
     docker = shutil.which("docker")
     if docker is None:
         raise DataValidationError("Docker was not found. Install and start Docker Desktop first.")
