@@ -1,0 +1,10 @@
+{
+  "agreement_fraction": 0.1,
+  "cutoff": 54.22,
+  "method": "agreement_guarded_persistence",
+  "promoted": false,
+  "seed": "artifacts/deployment/forecast",
+  "short_horizon_claim_for_midnight": false,
+  "test_evaluated": false,
+  "validation_passed": false
+}

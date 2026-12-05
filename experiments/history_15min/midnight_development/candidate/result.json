@@ -1,0 +1,165 @@
+{
+  "candidate": {
+    "bias": -0.9026885714285716,
+    "high_mae": 32.204100000000004,
+    "high_rows": 1,
+    "mae": 1.2478314285714287,
+    "p95": 1.4359999999999995,
+    "rmse": 5.466561094012527,
+    "rows": 35
+  },
+  "control": {
+    "bias": 16.12382285714286,
+    "high_mae": 32.204100000000004,
+    "high_rows": 1,
+    "mae": 18.06601142857143,
+    "p95": 56.73185000000001,
+    "rmse": 28.250375437062775,
+    "rows": 35
+  },
+  "eligible": true,
+  "final_test_evaluated": false,
+  "folds": [
+    {
+      "candidate": {
+        "bias": -2.618675,
+        "high_mae": 32.204100000000004,
+        "high_rows": 1,
+        "mae": 3.0270083333333333,
+        "p95": 14.931844999999978,
+        "rmse": 9.306235619241184,
+        "rows": 12
+      },
+      "control": {
+        "bias": 41.083462499999996,
+        "high_mae": 32.204100000000004,
+        "high_rows": 1,
+        "mae": 46.450812500000005,
+        "p95": 57.78985000000001,
+        "rmse": 47.63373282864825,
+        "rows": 12
+      },
+      "cutoff": 71.64,
+      "number": 0,
+      "origin": "2018-02-22T23:45:00",
+      "replaced": 11
+    },
+    {
+      "candidate": {
+        "bias": 0.04750000000000002,
+        "high_mae": null,
+        "high_rows": 0,
+        "mae": 0.44416666666666654,
+        "p95": 1.4689999999999999,
+        "rmse": 0.685340547951649,
+        "rows": 12
+      },
+      "control": {
+        "bias": 5.540854166666667,
+        "high_mae": null,
+        "high_rows": 0,
+        "mae": 5.71865416666667,
+        "p95": 12.785935,
+        "rmse": 7.64433824666171,
+        "rows": 12
+      },
+      "cutoff": 60.415,
+      "number": 1,
+      "origin": "2018-05-13T23:45:00",
+      "replaced": 12
+    },
+    {
+      "candidate": {
+        "bias": -0.0672727272727272,
+        "high_mae": null,
+        "high_rows": 0,
+        "mae": 0.18363636363636351,
+        "p95": 0.5550000000000002,
+        "rmse": 0.3025046956810603,
+        "rows": 11
+      },
+      "control": {
+        "bias": 0.4401818181818171,
+        "high_mae": null,
+        "high_rows": 0,
+        "mae": 0.570618181818181,
+        "p95": 0.7735999999999985,
+        "rmse": 0.6052052003622024,
+        "rows": 11
+      },
+      "cutoff": 56.644999999999996,
+      "number": 2,
+      "origin": "2018-07-13T23:45:00",
+      "replaced": 11
+    }
+  ],
+  "plan": {
+    "agreement_fraction_of_train_q75": 0.1,
+    "candidate_count": 1,
+    "created_at": "2026-12-02T20:32:49.730038+00:00",
+    "criteria_unchanged_from_previous_screen": {
+      "initial_midnight_training_labels": 8,
+      "minimum_mean_fold_mae_improvement": 0.1,
+      "minimum_midnight_targets_per_fold": 2,
+      "pooled_high_usage_mae_no_increase": true,
+      "pooled_p95_no_increase": true,
+      "pooled_rmse_no_increase": true,
+      "validation_midnight_mae_improvement": 0.1,
+      "validation_rmse_and_p95_no_increase": true,
+      "validation_whole_cohort_no_regression": true
+    },
+    "final_test_permitted": false,
+    "interpretation": "Post-final development. The six-candidate training screen suggested a history estimate but its one high-usage error worsened. Stable-window recent usage had smaller errors than the history estimate. Repeat recent usage only when the history estimate agrees within 10% of the training-only Q75; otherwise retain the calendar estimate. No midnight dates are shifted; no short-horizon midnight claim is made. This rule is developed using training data, not the previously assessed final cohort.",
+    "previous_screen_run_id": "be2fda630f154f369cf63f380be76b72",
+    "previous_screen_sha256": "93f2ebc9b07caa4492fb7fc65da82f2acace91a8484755807365eafbced3df21",
+    "registry_mutation_permitted": false,
+    "seed_sha256": "fac82dc6d118357724086ac4bde1be3feb5ce88bd6ec88e4e36d381d56a9f636",
+    "selection": "training_cv_only; validation opened only if the existing CV guards pass",
+    "source_sha256": "52dab0b61aa106c6756aa4395226817457997fbe0ae29eb8dd29028073427d5f",
+    "train_sha256": "b579af97cbd4c0bf5f4d8c11ac27175d7936eb40fdaaca36b960e52f78873941"
+  },
+  "registry_mutated": false,
+  "run_id": "4a7ce36ac8834971b75a175d3fe849b7",
+  "validation": {
+    "after": {
+      "bias": 0.11777777777777769,
+      "high_mae": null,
+      "high_rows": 0,
+      "mae": 0.68,
+      "p95": 1.8199999999999998,
+      "rmse": 0.9896014910614834,
+      "rows": 9
+    },
+    "before": {
+      "bias": -0.3270222222222253,
+      "high_mae": null,
+      "high_rows": 0,
+      "mae": 0.513955555555555,
+      "p95": 1.5636000000000028,
+      "rmse": 0.7712467223053001,
+      "rows": 9
+    },
+    "independent_evaluation": false,
+    "non_midnight_predictions_unchanged": true,
+    "passed": false,
+    "replaced": 9,
+    "whole_after": {
+      "bias": 1.6430712779002115,
+      "high_mae": 17.327811431830447,
+      "high_rows": 140,
+      "mae": 6.732011388161296,
+      "p95": 29.174912317376887,
+      "rmse": 13.032616115703853,
+      "rows": 750
+    },
+    "whole_before": {
+      "bias": 1.6377336779002114,
+      "high_mae": 17.327811431830447,
+      "high_rows": 140,
+      "mae": 6.730018854827963,
+      "p95": 29.174912317376887,
+      "rmse": 13.032439101873848,
+      "rows": 750
+    }
+  }
+}

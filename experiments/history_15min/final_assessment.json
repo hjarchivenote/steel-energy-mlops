@@ -1,0 +1,186 @@
+{
+  "checks": {
+    "calendar_high_bias": true,
+    "calendar_high_mae": true,
+    "calendar_mae": true,
+    "calendar_p95": true,
+    "calendar_rmse": true,
+    "persistence_high_bias": true,
+    "persistence_high_mae": true,
+    "persistence_mae": true,
+    "persistence_p95": true,
+    "persistence_rmse": true
+  },
+  "diagnostics": {
+    "first_half": {
+      "calendar": {
+        "high_usage_bias": -15.72952473684211,
+        "high_usage_mae": 20.940233157894735,
+        "high_usage_rows": 95,
+        "mae": 9.656157066666667,
+        "p95_absolute_error": 43.082060000000006,
+        "rmse": 17.136439165482038,
+        "rows": 375
+      },
+      "candidate": {
+        "high_usage_bias": 1.2000226870589223,
+        "high_usage_mae": 13.720549881229518,
+        "high_usage_rows": 95,
+        "mae": 6.596303921724191,
+        "p95_absolute_error": 26.363633663700377,
+        "rmse": 11.705285127208771,
+        "rows": 375
+      },
+      "persistence": {
+        "high_usage_bias": -3.2144210526315784,
+        "high_usage_mae": 15.25484210526316,
+        "high_usage_rows": 95,
+        "mae": 7.631735466666668,
+        "p95_absolute_error": 38.87100000000002,
+        "rmse": 16.83378938293495,
+        "rows": 375
+      }
+    },
+    "history_ready": {
+      "calendar": {
+        "high_usage_bias": -10.636776204819284,
+        "high_usage_mae": 17.971981626506025,
+        "high_usage_rows": 166,
+        "mae": 12.407443166441135,
+        "p95_absolute_error": 56.73749,
+        "rmse": 21.087913088036615,
+        "rows": 739
+      },
+      "candidate": {
+        "high_usage_bias": 1.7887606318497595,
+        "high_usage_mae": 12.831120748954387,
+        "high_usage_rows": 166,
+        "mae": 6.3107161349092715,
+        "p95_absolute_error": 26.04677384346852,
+        "rmse": 11.499633119424017,
+        "rows": 739
+      },
+      "persistence": {
+        "high_usage_bias": -5.469277108433735,
+        "high_usage_mae": 15.47843373493976,
+        "high_usage_rows": 166,
+        "mae": 6.904884979702301,
+        "p95_absolute_error": 38.252999999999986,
+        "rmse": 15.919256808901828,
+        "rows": 739
+      }
+    },
+    "midnight_target": {
+      "calendar": {
+        "high_usage_bias": null,
+        "high_usage_mae": null,
+        "high_usage_rows": 0,
+        "mae": 21.197604545454553,
+        "p95_absolute_error": 34.55045000000001,
+        "rmse": 24.30127796170493,
+        "rows": 11
+      },
+      "candidate": {
+        "high_usage_bias": null,
+        "high_usage_mae": null,
+        "high_usage_rows": 0,
+        "mae": 21.197604545454553,
+        "p95_absolute_error": 34.55045000000001,
+        "rmse": 24.30127796170493,
+        "rows": 11
+      },
+      "persistence": {
+        "high_usage_bias": null,
+        "high_usage_mae": null,
+        "high_usage_rows": 0,
+        "mae": 21.197604545454553,
+        "p95_absolute_error": 34.55045000000001,
+        "rmse": 24.30127796170493,
+        "rows": 11
+      }
+    },
+    "missing_history": null,
+    "second_half": {
+      "calendar": {
+        "high_usage_bias": -3.8225352112676108,
+        "high_usage_mae": 14.00037746478873,
+        "high_usage_rows": 71,
+        "mae": 15.416573999999999,
+        "p95_absolute_error": 59.874869999999994,
+        "rmse": 24.49532477477488,
+        "rows": 375
+      },
+      "candidate": {
+        "high_usage_bias": 2.576508586147358,
+        "high_usage_mae": 11.641039515628515,
+        "high_usage_rows": 71,
+        "mae": 6.461810408137014,
+        "p95_absolute_error": 27.765907281263203,
+        "rmse": 11.87068658285525,
+        "rows": 375
+      },
+      "persistence": {
+        "high_usage_bias": -8.486338028169014,
+        "high_usage_mae": 15.777605633802814,
+        "high_usage_rows": 71,
+        "mae": 6.5972876,
+        "p95_absolute_error": 34.147000000000006,
+        "rmse": 15.276064217846386,
+        "rows": 375
+      }
+    },
+    "stale_history": null
+  },
+  "evaluated_at": "2026-12-02T19:37:15.883221+00:00",
+  "evidence_run_id": "3ff1b50d2cc74358b0ef5889e89039b4",
+  "frozen_at": "2026-12-02T19:36:37.103012+00:00",
+  "high_usage_cutoff": 54.22,
+  "high_usage_evidence_available": true,
+  "interpretation": "Reserved chronological targets; fixed training-only weights and training-only high-usage cutoff. Rolling observed-history forecasts: earlier test/validation measurements may become inputs only after their assumed arrival time. This is not an open-loop multiweek forecast. Arrival delay remains assumed, not measured. Midnight or unsupported history shares the same calendar fallback across controls. Descriptive errors and reference checks establish neither statistical significance nor energy savings. The final targets are now assessed and must not be used to tune this model or these criteria.",
+  "meets_frozen_reference_checks": true,
+  "model_name": "steel-energy-history-15min",
+  "model_version": "1",
+  "protocol_sha256": "5c12ea32b95bc2c51daaa9487647b66db794fa754aa0abf72225503f24323b37",
+  "publication_run_id": "6851b0eb09fd465c82c76c6a46866de9",
+  "registry_mutated": false,
+  "route_counts": {
+    "history_ready": 739,
+    "midnight_target": 11,
+    "missing_history": 0,
+    "stale_history": 0
+  },
+  "run_id": "e880e52319384fa891e4ed72385383c4",
+  "scores": {
+    "calendar": {
+      "high_usage_bias": -10.636776204819284,
+      "high_usage_mae": 17.971981626506025,
+      "high_usage_rows": 166,
+      "mae": 12.536365533333335,
+      "p95_absolute_error": 56.64698249999999,
+      "rmse": 21.13857236302829,
+      "rows": 750
+    },
+    "candidate": {
+      "high_usage_bias": 1.7887606318497595,
+      "high_usage_mae": 12.831120748954387,
+      "high_usage_rows": 166,
+      "mae": 6.529057164930602,
+      "p95_absolute_error": 26.907663058878086,
+      "rmse": 11.788275952352713,
+      "rows": 750
+    },
+    "persistence": {
+      "high_usage_bias": -5.469277108433735,
+      "high_usage_mae": 15.47843373493976,
+      "high_usage_rows": 166,
+      "mae": 7.114511533333333,
+      "p95_absolute_error": 37.89349999999995,
+      "rmse": 16.073807933666185,
+      "rows": 750
+    }
+  },
+  "target_rows": 750,
+  "test_evaluated": true,
+  "test_sha256": "726976e4e44a861483f8dd08c03253a5bc2f5fbf0da76f0ffc30c9bc95590dc4",
+  "training_performed": false
+}

@@ -1,0 +1,399 @@
+{
+  "control": {
+    "bias": 16.12382285714286,
+    "high_mae": 32.204100000000004,
+    "high_rows": 1,
+    "mae": 18.06601142857143,
+    "p95": 56.73185000000001,
+    "rmse": 28.250375437062775,
+    "rows": 35
+  },
+  "final_test_evaluated": false,
+  "folds": [
+    {
+      "number": 0,
+      "origin": "2018-02-22T23:45:00",
+      "profile": {
+        "daytype": {
+          "False": 49.09965909090909,
+          "True": 38.14946428571428
+        },
+        "latest_nominal_timestamp": "2018-02-05T00:00:00",
+        "latest_possible_availability": "2018-02-06T00:15:00",
+        "mean": 44.84125,
+        "median": 38.845,
+        "training_rows": 8,
+        "weekday": {
+          "0": 48.66089285714286,
+          "1": 53.699375,
+          "2": 40.71078125,
+          "3": 44.84125,
+          "4": 44.84125,
+          "5": 38.14946428571428,
+          "6": 44.84125
+        }
+      },
+      "scores": {
+        "available_usage": {
+          "bias": -4.239999999999999,
+          "high_mae": 51.66,
+          "high_rows": 1,
+          "mae": 4.6483333333333325,
+          "p95": 23.686999999999966,
+          "rmse": 14.919014154203799,
+          "rows": 12
+        },
+        "calendar": {
+          "bias": 41.083462499999996,
+          "high_mae": 32.204100000000004,
+          "high_rows": 1,
+          "mae": 46.450812500000005,
+          "p95": 57.78985000000001,
+          "rmse": 47.63373282864825,
+          "rows": 12
+        },
+        "daytype_shrunk_mean": {
+          "bias": 36.291293290043285,
+          "high_mae": 40.4703409090909,
+          "high_rows": 1,
+          "mae": 43.0363501082251,
+          "p95": 45.57115909090909,
+          "rmse": 43.19891892891956,
+          "rows": 12
+        },
+        "fixed_history_estimator": {
+          "bias": -3.5454120719758424,
+          "high_mae": 41.085881187538476,
+          "high_rows": 1,
+          "mae": 3.8053665811065565,
+          "p95": 18.98429650731412,
+          "rmse": 11.869604702278638,
+          "rows": 12
+        },
+        "midnight_mean": {
+          "bias": 33.85791666666667,
+          "high_mae": 44.72874999999999,
+          "high_rows": 1,
+          "mae": 41.31270833333333,
+          "p95": 43.30562499999999,
+          "rmse": 41.33399178112973,
+          "rows": 12
+        },
+        "midnight_median": {
+          "bias": 27.861666666666668,
+          "high_mae": 50.724999999999994,
+          "high_rows": 1,
+          "mae": 36.31583333333333,
+          "p95": 42.70599999999999,
+          "rmse": 36.58432485368562,
+          "rows": 12
+        },
+        "weekday_shrunk_mean": {
+          "bias": 35.83310267857143,
+          "high_mae": 44.72874999999999,
+          "high_rows": 1,
+          "mae": 43.2878943452381,
+          "p95": 49.901375,
+          "rmse": 43.485236981367066,
+          "rows": 12
+        }
+      }
+    },
+    {
+      "number": 1,
+      "origin": "2018-05-13T23:45:00",
+      "profile": {
+        "daytype": {
+          "False": 26.887261904761903,
+          "True": 19.018055555555556
+        },
+        "latest_nominal_timestamp": "2018-05-08T00:00:00",
+        "latest_possible_availability": "2018-05-09T00:15:00",
+        "mean": 24.5265,
+        "median": 4.605,
+        "training_rows": 20,
+        "weekday": {
+          "0": 30.3365625,
+          "1": 26.013611111111107,
+          "2": 28.014062499999998,
+          "3": 16.8640625,
+          "4": 27.4153125,
+          "5": 21.0215625,
+          "6": 20.93708333333333
+        }
+      },
+      "scores": {
+        "available_usage": {
+          "bias": 0.04750000000000002,
+          "high_mae": null,
+          "high_rows": 0,
+          "mae": 0.44416666666666654,
+          "p95": 1.4689999999999999,
+          "rmse": 0.685340547951649,
+          "rows": 12
+        },
+        "calendar": {
+          "bias": 5.540854166666667,
+          "high_mae": null,
+          "high_rows": 0,
+          "mae": 5.71865416666667,
+          "p95": 12.785935,
+          "rmse": 7.64433824666171,
+          "rows": 12
+        },
+        "daytype_shrunk_mean": {
+          "bias": 20.405925925925924,
+          "high_mae": null,
+          "high_rows": 0,
+          "mae": 20.405925925925924,
+          "p95": 24.077261904761905,
+          "rmse": 20.722006252243503,
+          "rows": 12
+        },
+        "fixed_history_estimator": {
+          "bias": -0.3621846214686586,
+          "high_mae": null,
+          "high_rows": 0,
+          "mae": 0.5778237199439824,
+          "p95": 1.362073854166174,
+          "rmse": 0.744303889938134,
+          "rows": 12
+        },
+        "midnight_mean": {
+          "bias": 21.323999999999995,
+          "high_mae": null,
+          "high_rows": 0,
+          "mae": 21.323999999999995,
+          "p95": 21.854,
+          "rmse": 21.33071599243682,
+          "rows": 12
+        },
+        "midnight_median": {
+          "bias": 1.4025000000000005,
+          "high_mae": null,
+          "high_rows": 0,
+          "mae": 1.4025000000000005,
+          "p95": 1.9325000000000003,
+          "rmse": 1.501157886433003,
+          "rows": 12
+        },
+        "weekday_shrunk_mean": {
+          "bias": 21.88067997685185,
+          "high_mae": null,
+          "high_rows": 0,
+          "mae": 21.88067997685185,
+          "p95": 26.3500625,
+          "rmse": 22.1425262942368,
+          "rows": 12
+        }
+      }
+    },
+    {
+      "number": 2,
+      "origin": "2018-07-13T23:45:00",
+      "profile": {
+        "daytype": {
+          "False": 20.315125448028674,
+          "True": 10.547027649769584
+        },
+        "latest_nominal_timestamp": "2018-07-09T00:00:00",
+        "latest_possible_availability": "2018-07-10T00:15:00",
+        "mean": 16.979677419354836,
+        "median": 3.64,
+        "training_rows": 31,
+        "weekday": {
+          "0": 21.28083870967742,
+          "1": 18.511671554252192,
+          "2": 19.28983870967742,
+          "3": 12.147298387096772,
+          "4": 22.69854838709677,
+          "5": 13.616838709677419,
+          "6": 10.709820788530463
+        }
+      },
+      "scores": {
+        "available_usage": {
+          "bias": -0.0672727272727272,
+          "high_mae": null,
+          "high_rows": 0,
+          "mae": 0.18363636363636351,
+          "p95": 0.5550000000000002,
+          "rmse": 0.3025046956810603,
+          "rows": 11
+        },
+        "calendar": {
+          "bias": 0.4401818181818171,
+          "high_mae": null,
+          "high_rows": 0,
+          "mae": 0.570618181818181,
+          "p95": 0.7735999999999985,
+          "rmse": 0.6052052003622024,
+          "rows": 11
+        },
+        "daytype_shrunk_mean": {
+          "bias": 12.978717357910904,
+          "high_mae": null,
+          "high_rows": 0,
+          "mae": 12.978717357910904,
+          "p95": 17.540125448028675,
+          "rmse": 13.806981066469575,
+          "rows": 11
+        },
+        "fixed_history_estimator": {
+          "bias": -0.05035191634559213,
+          "high_mae": null,
+          "high_rows": 0,
+          "mae": 0.6847003298065445,
+          "p95": 2.0213936769183753,
+          "rmse": 1.0147555350638522,
+          "rows": 11
+        },
+        "midnight_mean": {
+          "bias": 14.0833137829912,
+          "high_mae": null,
+          "high_rows": 0,
+          "mae": 14.0833137829912,
+          "p95": 14.384677419354837,
+          "rmse": 14.090466321586971,
+          "rows": 11
+        },
+        "midnight_median": {
+          "bias": 0.7436363636363638,
+          "high_mae": null,
+          "high_rows": 0,
+          "mae": 0.8600000000000002,
+          "p95": 1.0450000000000002,
+          "rmse": 0.8686248274767945,
+          "rows": 11
+        },
+        "weekday_shrunk_mean": {
+          "bias": 12.15604406232412,
+          "high_mae": null,
+          "high_rows": 0,
+          "mae": 12.15604406232412,
+          "p95": 18.184193548387096,
+          "rmse": 12.77304827629692,
+          "rows": 11
+        }
+      }
+    }
+  ],
+  "plan": {
+    "candidates": [
+      "midnight_median",
+      "midnight_mean",
+      "daytype_shrunk_mean",
+      "weekday_shrunk_mean",
+      "available_usage",
+      "fixed_history_estimator"
+    ],
+    "context_source_sha256": "9b1cee6f9cb9cd9df2b95814ca90a9a2ff15b7f5f1fba0fae3c643e82072eacc",
+    "created_at": "2026-12-02T20:29:35.410641+00:00",
+    "final_test_permitted": false,
+    "interpretation": "Post-final development only: training CV chooses one candidate before validation. Nominal midnight labels are embargoed for 24h15m, accounting for both dates. No dates are shifted. Midnight output remains an estimate with unresolved timing; v1 final MAE must never be attached to a changed model. No serving alias is changed.",
+    "midnight_label_maximum_delay_minutes": 1455,
+    "problem_identified_after_v1_final_assessment": true,
+    "rules": {
+      "initial_midnight_training_labels": 8,
+      "minimum_mean_fold_mae_improvement": 0.1,
+      "minimum_midnight_targets_per_fold": 2,
+      "pooled_high_usage_mae_no_increase": true,
+      "pooled_p95_no_increase": true,
+      "pooled_rmse_no_increase": true,
+      "validation_midnight_mae_improvement": 0.1,
+      "validation_rmse_and_p95_no_increase": true,
+      "validation_whole_cohort_no_regression": true
+    },
+    "seed_sha256": "fac82dc6d118357724086ac4bde1be3feb5ce88bd6ec88e4e36d381d56a9f636",
+    "shrinkage_pseudo_observations": 5,
+    "source_publication_run_id": "6851b0eb09fd465c82c76c6a46866de9",
+    "source_sha256": "58efd0037a1085b4982bd91d0a7e1fa676b65d6454f98b0b6a5beeb3ed9a8b99",
+    "train_sha256": "b579af97cbd4c0bf5f4d8c11ac27175d7936eb40fdaaca36b960e52f78873941",
+    "validation_sha256": "4b4633ce4af915df2d51ffc1a82b58fcebe53d913550bb35d4d4bec8278cd6ac"
+  },
+  "registry_mutated": false,
+  "run_id": "be2fda630f154f369cf63f380be76b72",
+  "selected_by_training_cv": null,
+  "trials": {
+    "available_usage": {
+      "eligible": false,
+      "mean_fold_mae": 1.758712121212121,
+      "scores": {
+        "bias": -1.4585714285714284,
+        "high_mae": 51.66,
+        "high_rows": 1,
+        "mae": 1.8037142857142856,
+        "p95": 1.4359999999999995,
+        "rmse": 8.746536784024046,
+        "rows": 35
+      }
+    },
+    "daytype_shrunk_mean": {
+      "eligible": false,
+      "mean_fold_mae": 25.473664464020644,
+      "scores": {
+        "bias": 23.51807204367573,
+        "high_mae": 40.4703409090909,
+        "high_rows": 1,
+        "mae": 25.83066295276664,
+        "p95": 45.53965909090909,
+        "rmse": 29.10254660669158,
+        "rows": 35
+      }
+    },
+    "fixed_history_estimator": {
+      "eligible": false,
+      "mean_fold_mae": 1.689296876952361,
+      "scores": {
+        "bias": -1.3555723257467291,
+        "high_mae": 41.085881187538476,
+        "high_rows": 1,
+        "mae": 1.7179996354422413,
+        "p95": 2.0791948521598593,
+        "rmse": 6.986977817099784,
+        "rows": 35
+      }
+    },
+    "midnight_mean": {
+      "eligible": false,
+      "mean_fold_mae": 25.57334070544151,
+      "scores": {
+        "bias": 23.34569861751152,
+        "high_mae": 44.72874999999999,
+        "high_rows": 1,
+        "mae": 25.90162718894009,
+        "p95": 41.93825,
+        "rmse": 28.3578830100997,
+        "rows": 35
+      }
+    },
+    "midnight_median": {
+      "eligible": false,
+      "mean_fold_mae": 12.859444444444444,
+      "scores": {
+        "bias": 10.267142857142856,
+        "high_mae": 50.724999999999994,
+        "high_rows": 1,
+        "mae": 13.202285714285713,
+        "p95": 35.94199999999999,
+        "rmse": 21.445142773398093,
+        "rows": 35
+      }
+    },
+    "weekday_shrunk_mean": {
+      "eligible": false,
+      "mean_fold_mae": 25.77487279480469,
+      "scores": {
+        "bias": 23.608053615732704,
+        "high_mae": 44.72874999999999,
+        "high_rows": 1,
+        "mae": 26.163982187161274,
+        "p95": 48.353375,
+        "rmse": 29.45686728429222,
+        "rows": 35
+      }
+    }
+  },
+  "validation": null,
+  "validation_evaluated": false
+}

@@ -1,0 +1,74 @@
+{
+  "assumed_arrival_delay_minutes": 15,
+  "availability_is_assumed": true,
+  "checks": {
+    "absolute_high_bias_reduction_over_both": 0.1,
+    "high_usage_mae_no_increase": true,
+    "mae_improvement_over_both_controls": 0.01,
+    "rmse_and_p95_no_increase": true
+  },
+  "context_source_sha256": "9b1cee6f9cb9cd9df2b95814ca90a9a2ff15b7f5f1fba0fae3c643e82072eacc",
+  "evidence_run_id": "3ff1b50d2cc74358b0ef5889e89039b4",
+  "expected_rows": 5000,
+  "fit_or_tuning_permitted": false,
+  "forecast_horizon_minutes": 15,
+  "format_version": 1,
+  "frozen_at": "2026-12-02T19:36:37.103012+00:00",
+  "high_usage_cutoff": 54.22,
+  "interpretation": "Reserved chronological targets; fixed training-only weights and training-only high-usage cutoff. Rolling observed-history forecasts: earlier test/validation measurements may become inputs only after their assumed arrival time. This is not an open-loop multiweek forecast. Arrival delay remains assumed, not measured. Midnight or unsupported history shares the same calendar fallback across controls. Descriptive errors and reference checks establish neither statistical significance nor energy savings. The final targets are now assessed and must not be used to tune this model or these criteria.",
+  "maximum_history_age_at_origin_minutes": 30,
+  "model_name": "steel-energy-history-15min",
+  "model_version": "1",
+  "policy": "fixed-weights-rolling-final-v1",
+  "preparation_manifest_sha256": "1bcb011892cec0a3af6aba7c6f7b7d60994159dbc4d2d79ac13afc3513147d66",
+  "publication_run_id": "6851b0eb09fd465c82c76c6a46866de9",
+  "registry_mutation_permitted": false,
+  "requirements_sha256": "17e88103fca2bc7fbc062c65fb658772edc00b9a2217fc2ced45d5c094538711",
+  "seed_sha256": "fac82dc6d118357724086ac4bde1be3feb5ce88bd6ec88e4e36d381d56a9f636",
+  "slices": [
+    "first_half",
+    "second_half",
+    "history_ready",
+    "midnight_target",
+    "missing_history",
+    "stale_history"
+  ],
+  "source_sha256": {
+    "experiments/history_15min/evaluate_final.py": "ed878bb30ed4a7415369b4f72b8ec1b064de0ccd11e8412864271db652a67707",
+    "experiments/history_15min/replay_validation.py": "37ef03a3c904112ac96603f92009dde5c72f7469a244ae4dafa5994924cfe128",
+    "src/steel_energy_mlops/data.py": "7415f582aec96c65e8404dfe41bc8ee6ffc87880f85e6f4c77ae3c745f6fb7d1",
+    "src/steel_energy_mlops/features.py": "a30669c4c021885db10826903e659b3a9b4c92ea96d0d24429218f14d2e7cb6f",
+    "src/steel_energy_mlops/forecast_context.py": "f2c377be0dcd471bf0e28aadf877fa03e80e24fb2f3816d7efe7265a1c1f27d5",
+    "src/steel_energy_mlops/forecast_inputs.py": "3f57ec8e8aa20a34bf06e3152080d0ce2c7d86cbee1b428411c247fd39cb5521",
+    "src/steel_energy_mlops/forecast_models.py": "730ff51a0d384b100528fac3af97ae260be25ee5c07005caa48864c00ba4cfc0",
+    "src/steel_energy_mlops/forecast_routing.py": "8785d51957a3fafb42f76a88394923c58528f84928a9dd10ecc625adcb567798",
+    "src/steel_energy_mlops/forecast_runtime.py": "468df4696246bd95fd24eb54b06c77f21e4e4874cb6f5746b648d428b7336def",
+    "src/steel_energy_mlops/model_io.py": "bf9fb4e358aacb9305b07aee4882252413b75b91f2380a785e107f1e77851344",
+    "src/steel_energy_mlops/runtime.py": "9fa3b80284d3f23b695d0b408c9bca9c7c6c5ce651362d71dd83e39d2171528d",
+    "src/steel_energy_mlops/tracking.py": "a1584285eb1e749fd4003030206376e0f8ac51a5977b66e1c3f241244664d61a",
+    "src/steel_energy_mlops/training_data.py": "c1cb29d2f47f918e98ea487c993b491173a9702b1d4fedc0c1dfdfd6f1603eee"
+  },
+  "splits": {
+    "test": {
+      "filename": "test.csv",
+      "first_timestamp": "2018-11-10T05:45:00",
+      "last_timestamp": "2018-12-31T20:45:00",
+      "row_count": 750,
+      "sha256": "726976e4e44a861483f8dd08c03253a5bc2f5fbf0da76f0ffc30c9bc95590dc4"
+    },
+    "train": {
+      "filename": "train.csv",
+      "first_timestamp": "2018-01-01T01:15:00",
+      "last_timestamp": "2018-09-14T12:00:00",
+      "row_count": 3500,
+      "sha256": "b579af97cbd4c0bf5f4d8c11ac27175d7936eb40fdaaca36b960e52f78873941"
+    },
+    "validation": {
+      "filename": "validation.csv",
+      "first_timestamp": "2018-09-14T14:30:00",
+      "last_timestamp": "2018-11-10T05:00:00",
+      "row_count": 750,
+      "sha256": "4b4633ce4af915df2d51ffc1a82b58fcebe53d913550bb35d4d4bec8278cd6ac"
+    }
+  }
+}

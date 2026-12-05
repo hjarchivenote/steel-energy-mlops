@@ -1,0 +1,123 @@
+{
+  "all_reference_checks_passed": true,
+  "candidate": {
+    "bias": -0.9195852272727272,
+    "high_mae": 83.19,
+    "high_rows": 1,
+    "mae": 2.1251238636363636,
+    "p95": 2.033999999999997,
+    "rmse": 9.755551351788702,
+    "rows": 88
+  },
+  "control": {
+    "bias": 5.269699431818181,
+    "high_mae": 83.9136,
+    "high_rows": 1,
+    "mae": 8.609801704545458,
+    "p95": 34.65131500000001,
+    "rmse": 16.925573703381755,
+    "rows": 88
+  },
+  "diagnostics": {
+    "first_half": {
+      "candidate": {
+        "bias": -1.8413613636363637,
+        "high_mae": 83.19,
+        "high_rows": 1,
+        "mae": 2.401075,
+        "p95": 1.4040000000000001,
+        "rmse": 12.55987045627498,
+        "rows": 44
+      },
+      "control": {
+        "bias": -2.2132613636363665,
+        "high_mae": 83.9136,
+        "high_rows": 1,
+        "mae": 2.388175000000001,
+        "p95": 1.4896000000000031,
+        "rmse": 12.666040632812033,
+        "rows": 44
+      }
+    },
+    "replaced": {
+      "candidate": {
+        "bias": -0.941176470588235,
+        "high_mae": 83.19,
+        "high_rows": 1,
+        "mae": 2.1872941176470593,
+        "p95": 2.087999999999999,
+        "rmse": 9.925614279405046,
+        "rows": 85
+      },
+      "control": {
+        "bias": 5.466553529411764,
+        "high_mae": 83.9136,
+        "high_rows": 1,
+        "mae": 8.900842941176473,
+        "p95": 34.732180000000014,
+        "rmse": 17.22132390380754,
+        "rows": 85
+      }
+    },
+    "retained": {
+      "candidate": {
+        "bias": -0.30783333333333623,
+        "high_mae": null,
+        "high_rows": 0,
+        "mae": 0.3636333333333341,
+        "p95": 0.911610000000002,
+        "rmse": 0.5814440672440773,
+        "rows": 3
+      },
+      "control": {
+        "bias": -0.30783333333333623,
+        "high_mae": null,
+        "high_rows": 0,
+        "mae": 0.3636333333333341,
+        "p95": 0.911610000000002,
+        "rmse": 0.5814440672440773,
+        "rows": 3
+      }
+    },
+    "second_half": {
+      "candidate": {
+        "bias": 0.002190909090909082,
+        "high_mae": null,
+        "high_rows": 0,
+        "mae": 1.849172727272727,
+        "p95": 3.384000000000002,
+        "rmse": 5.7088719092622515,
+        "rows": 44
+      },
+      "control": {
+        "bias": 12.75266022727273,
+        "high_mae": null,
+        "high_rows": 0,
+        "mae": 14.831428409090915,
+        "p95": 35.63050000000001,
+        "rmse": 20.31062542279707,
+        "rows": 44
+      }
+    }
+  },
+  "frozen_at": "2026-12-02T20:53:55.825971+00:00",
+  "interpretation": "Supplementary midnight-only audit after v1's final assessment. All audit targets are outside the original 5000 targets and after the original training cutoff. No fitting, candidate selection, date shifting or automatic promotion is performed. The prior 9-target validation regression remains recorded. Passing supplementary reference checks does not override that failed development gate. The original 750-target final result remains a result of v1, not of this changed prediction rule. Midnight clock semantics remain unresolved, so this audit does not establish a physical 15-minute forecasting horizon.",
+  "original_final_evaluated": false,
+  "original_target_overlap": 0,
+  "prior_validation_passed": false,
+  "promoted": false,
+  "protocol_sha256": "22b57b886a8d4e6005196f6e864660eb17a2f123bf48aad2651dbf25636ea22d",
+  "reference_checks": {
+    "high_usage_mae": true,
+    "mae": true,
+    "p95": true,
+    "rmse": true
+  },
+  "registry_mutated": false,
+  "replaced_rows": 85,
+  "retained_rows": 3,
+  "run_id": "ce3f6c63e12e45178518d05fc2f23e77",
+  "target_rows": 88,
+  "target_values_sha256": "dac4bd24b177417987eeef97ac5b9c2bd8c7a875edf96bdb0c58e07fac2f876b",
+  "training_performed": false
+}

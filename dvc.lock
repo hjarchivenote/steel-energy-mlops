@@ -1,8 +1,8 @@
 schema: '2.0'
 stages:
   prepare:
-    cmd: python -m steel_energy_mlops prepare-data --input
-      data/coursework/Steel_industry_data_5000.csv --output data/processed
+    cmd: python -m steel_energy_mlops prepare-data --input 
+      data/coursework/Steel_industry_data_5000.csv --output data/processed 
       --expected-rows 5000 --train-fraction 0.70 --validation-fraction 0.15
     deps:
     - path: data/coursework/Steel_industry_data_5000.csv
@@ -15,13 +15,13 @@ stages:
       size: 887
     - path: requirements.txt
       hash: md5
-      md5: 87445dabad4ba9be04e4d75479c3220a
-      size: 113
+      md5: ccc0176533479caaaa7f00ff61f34ac3
+      size: 231
     - path: src/steel_energy_mlops
       hash: md5
-      md5: 81ed18c76a8644375c4066a5b5dd6d25.dir
-      size: 40164
-      nfiles: 11
+      md5: 0f5b4a64b28b1a401522b4e29a43eb28.dir
+      size: 238771
+      nfiles: 32
     outs:
     - path: data/processed
       hash: md5

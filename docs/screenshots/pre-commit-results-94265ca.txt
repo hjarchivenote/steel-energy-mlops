@@ -1,0 +1,10 @@
+Flake8 (all Python files)................................................Passed
+Pyright (src, standard)..................................................Passed
+Tests with branch coverage...............................................Passed
+Docker Compose build and HTTP smoke test.................................Passed
+Source coverage >= 95%...................................................Passed
+Test code coverage >= 95%................................................Passed
+[codex/peak-error-guard 94265ca] feat(release): package a revision-bound runnable demo with verified assets
+ 4 files changed, 418 insertions(+), 5 deletions(-)
+ create mode 100644 src/steel_energy_mlops/release_packaging.py
+ create mode 100644 tests/test_release_packaging.py
