@@ -46,6 +46,8 @@ def release_fixture(tmp_path_factory):
         archive.extractall(root)
     source = root / "src/steel_energy_mlops/release_packaging.py"
     source.write_bytes(Path(release.__file__).read_bytes())
+    archive_module = "src/steel_energy_mlops/release_archive.py"
+    (root / archive_module).write_bytes((ROOT / archive_module).read_bytes())
     shutil.copytree(pair["directory"], root / "data/processed")
     for path in ("data/raw/Steel_industry_data.csv", "data/coursework/Steel_industry_data_5000.csv"):
         shutil.copyfile(temporary / "models/training_source.csv", root / path)
