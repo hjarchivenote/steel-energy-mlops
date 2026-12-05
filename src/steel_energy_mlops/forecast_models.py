@@ -99,15 +99,27 @@ def _cutoff(value: Any) -> datetime:
     return stamp
 
 
+def _require_lineage(origin: Any) -> None:
+    if (not isinstance(origin, dict) or set(origin) != {"model_version", "publication_run_id", "seed_sha256"}
+            or any(not isinstance(value, str) for value in origin.values())
+            or re.fullmatch(r"[1-9][0-9]*", str(origin.get("model_version"))) is None
+            or re.fullmatch(r"[0-9a-f]{32}", str(origin.get("publication_run_id"))) is None
+            or re.fullmatch(r"[0-9a-f]{64}", str(origin.get("seed_sha256"))) is None):
+        raise DataValidationError("Forecast restoration must identify its source version, publication and seed.")
+
+
 def publish_forecast_pair(
     history: Pipeline, calendar: Pipeline, example: NDArray[np.float64], evidence: dict[str, Any],
     workspace: Path = DEFAULT_WORKSPACE, model_name: str = DEFAULT_FORECAST_MODEL, *, training_cutoff: str,
+    restored_from: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Publish one fixed pair after saved-model round trips; never replace the calendar champion."""
     validate_model_name(model_name)
     if model_name == DEFAULT_MODEL:
         raise DataValidationError("The history model must have a separate registered model name.")
     _require_evidence(evidence)
+    if restored_from is not None:
+        _require_lineage(restored_from)
     _cutoff(training_cutoff)
     _require_model(history, len(FORECAST_FEATURE_NAMES))
     _require_model(calendar, len(FEATURE_NAMES))
@@ -123,12 +135,14 @@ def publish_forecast_pair(
     workspace.mkdir(parents=True, exist_ok=True)
     try:
         with FileLock(workspace / "training.lock", timeout=0), threadpool_limits(limits=1):
-            return _publish_pair(history, calendar, example, evidence, workspace, model_name, training_cutoff)
+            return _publish_pair(history, calendar, example, evidence, workspace, model_name, training_cutoff,
+                                 restored_from)
     except Timeout as exc:
         raise DataValidationError("Another publication or training job holds the workspace lock.") from exc
 
 
-def _publish_pair(history, calendar, example, evidence, workspace, model_name, training_cutoff) -> dict[str, Any]:
+def _publish_pair(history, calendar, example, evidence, workspace, model_name, training_cutoff,
+                  restored_from=None) -> dict[str, Any]:
     client, experiment = open_store(workspace, "steel-energy-forecast-publication")
     if champion_version(client, model_name) is not None:
         raise DataValidationError("This forecast model already has a champion; new validation is required.")
@@ -155,19 +169,58 @@ def _publish_pair(history, calendar, example, evidence, workspace, model_name, t
                     "train_last_timestamp": training_cutoff,
                     "train_sha256": evidence["plan"]["train_sha256"],
                     "validation_sha256": evidence["validation_sha256"]}
+        origin_tags = {}
+        if restored_from is not None:
+            manifest["restored_from"] = restored_from
+            origin_tags = {"initialization": "seed_restore", "restored_from_version": restored_from["model_version"],
+                           "restored_from_run": restored_from["publication_run_id"]}
+            mlflow.log_dict({**restored_from, "training_performed": False}, "restoration_source.json")
         mlflow.log_dict(manifest, "forecast_bundle.json")
         for path in Path(__file__).parent.glob("*.py"):
             mlflow.log_artifact(str(path), "source")
-        mlflow.set_tags({"purpose": "frozen_forecast_publication", "test_evaluated": "false",
-                         "routing_policy": FORECAST_ROUTING_POLICY})
+        mlflow.set_tags({"purpose": "forecast_pair_restoration" if restored_from else "frozen_forecast_publication",
+                         "test_evaluated": "false", "routing_policy": FORECAST_ROUTING_POLICY, **origin_tags})
         registered = mlflow.register_model(uris["history"], model_name, tags={
             "feature_contract": FORECAST_FEATURE_CONTRACT, "routing_policy": FORECAST_ROUTING_POLICY,
             "bundle_sha256": _digest(manifest), "publication_policy": FORECAST_PUBLICATION_POLICY,
             "evidence_run_id": evidence["run_id"],
+            **origin_tags,
         })
     client.set_registered_model_alias(model_name, "champion", registered.version)
     return {"model_name": model_name, "model_version": str(registered.version), "run_id": run.info.run_id,
             "evidence_run_id": evidence["run_id"], "test_evaluated": False}
+
+
+def require_forecast_bundle(manifest: Any, evidence: Any, tags: dict[str, str]) -> dict[str, str]:
+    """Validate the same evidence and provenance contract in a registry or a portable seed."""
+    if (not isinstance(manifest, dict) or type(manifest.get("format_version")) is not int
+            or _digest(manifest) != tags.get("bundle_sha256")
+            or manifest.get("format_version") != 1 or manifest.get("feature_contract") != FORECAST_FEATURE_CONTRACT
+            or manifest.get("routing_policy") != FORECAST_ROUTING_POLICY
+            or manifest.get("publication_policy") != FORECAST_PUBLICATION_POLICY):
+        raise DataValidationError("Forecast bundle metadata or checksums are incompatible.")
+    if _digest(evidence) != manifest.get("evidence_sha256"):
+        raise DataValidationError("Forecast validation evidence differs from its publication.")
+    _require_evidence(evidence)
+    if (manifest.get("evidence_run_id") != evidence["run_id"]
+            or manifest.get("train_sha256") != evidence["plan"]["train_sha256"]
+            or manifest.get("validation_sha256") != evidence["validation_sha256"]
+            or tags.get("evidence_run_id") != evidence["run_id"]
+            or tags.get("routing_policy") != FORECAST_ROUTING_POLICY
+            or tags.get("publication_policy") != FORECAST_PUBLICATION_POLICY):
+        raise DataValidationError("Forecast bundle provenance differs from its validation or registry tags.")
+    _cutoff(manifest.get("train_last_timestamp"))
+    models = manifest.get("models", {})
+    if (not isinstance(models, dict) or set(models) != {"history", "calendar"}
+            or any(re.fullmatch(r"models:/m-[0-9a-f]{32}", str(uri)) is None for uri in models.values())):
+        raise DataValidationError("Forecast bundle requires immutable named-model references.")
+    if "restored_from" in manifest:
+        _require_lineage(manifest["restored_from"])
+        if (tags.get("initialization") != "seed_restore"
+                or tags.get("restored_from_version") != manifest["restored_from"]["model_version"]
+                or tags.get("restored_from_run") != manifest["restored_from"]["publication_run_id"]):
+            raise DataValidationError("Forecast restoration lineage differs from registry tags.")
+    return models
 
 
 def load_forecast_pair(workspace: Path, model_name: str = DEFAULT_FORECAST_MODEL):
@@ -181,27 +234,8 @@ def load_forecast_pair(workspace: Path, model_name: str = DEFAULT_FORECAST_MODEL
     if run_id is None or client.get_run(run_id).info.status != "FINISHED":
         raise DataValidationError("Forecast publication must finish before serving.")
     manifest = json.loads(Path(client.download_artifacts(run_id, "forecast_bundle.json")).read_text())
-    if (not isinstance(manifest, dict) or _digest(manifest) != version.tags.get("bundle_sha256")
-            or manifest.get("format_version") != 1 or manifest.get("feature_contract") != FORECAST_FEATURE_CONTRACT
-            or manifest.get("routing_policy") != FORECAST_ROUTING_POLICY
-            or manifest.get("publication_policy") != FORECAST_PUBLICATION_POLICY):
-        raise DataValidationError("Forecast bundle metadata or checksums are incompatible.")
     evidence = json.loads(Path(client.download_artifacts(run_id, "frozen_validation.json")).read_text())
-    if _digest(evidence) != manifest.get("evidence_sha256"):
-        raise DataValidationError("Forecast validation evidence differs from its publication.")
-    _require_evidence(evidence)
-    if (manifest.get("evidence_run_id") != evidence["run_id"]
-            or manifest.get("train_sha256") != evidence["plan"]["train_sha256"]
-            or manifest.get("validation_sha256") != evidence["validation_sha256"]
-            or version.tags.get("evidence_run_id") != evidence["run_id"]
-            or version.tags.get("routing_policy") != FORECAST_ROUTING_POLICY
-            or version.tags.get("publication_policy") != FORECAST_PUBLICATION_POLICY):
-        raise DataValidationError("Forecast bundle provenance differs from its validation or registry tags.")
-    _cutoff(manifest.get("train_last_timestamp"))
-    models = manifest.get("models", {})
-    if (not isinstance(models, dict) or set(models) != {"history", "calendar"}
-            or any(re.fullmatch(r"models:/m-[0-9a-f]{32}", str(uri)) is None for uri in models.values())):
-        raise DataValidationError("Forecast bundle requires immutable named-model references.")
+    models = require_forecast_bundle(manifest, evidence, version.tags)
     # Both logged models must belong to the same publication; a mutable alias cannot supply the fallback.
     if any(client.get_logged_model(uri.split("/")[-1]).source_run_id != version.run_id for uri in models.values()):
         raise DataValidationError("Forecast estimators must belong to the same publication run.")
@@ -214,6 +248,8 @@ def load_forecast_pair(workspace: Path, model_name: str = DEFAULT_FORECAST_MODEL
                 "publication_policy": FORECAST_PUBLICATION_POLICY, "evidence_run_id": manifest["evidence_run_id"],
                 "publication_run_id": version.run_id, "unit": "kWh", "availability_is_assumed": True,
                 "train_last_timestamp": manifest["train_last_timestamp"],
+                "train_sha256": manifest["train_sha256"], "validation_sha256": manifest["validation_sha256"],
+                "restored_from": manifest.get("restored_from"),
                 "forecast_horizon_minutes": 15, "minimum_history_delay_minutes": 15,
                 "maximum_history_age_at_origin_minutes": 30}
     return history, calendar, metadata

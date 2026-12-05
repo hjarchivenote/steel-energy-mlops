@@ -2,11 +2,21 @@
 
 **Industrial electricity consumption prediction with reproducible model training, serving, and monitoring.**
 
-This project uses measurements from a South Korean steel manufacturing facility to estimate electricity consumption (`Usage_kWh`). It connects my manufacturing experience with practical machine learning engineering: tracking experiments, validating model changes, serving predictions, and monitoring changes in incoming data.
+This project uses measurements from a South Korean steel manufacturing facility to estimate electricity consumption (`Usage_kWh`). Its engineering scope is experiment tracking, validation-based model management, prediction serving, and monitoring request and prediction distributions.
 
 The repository supports an MLOps semester project at Óbuda University and will also serve as a portfolio project. The coursework uses a fixed 5,000-record target sample. A separate offline forecast experiment supplements it with earlier measurements from the original continuous source; it does not expand the target cohort or change its partitions.
 
-> **Status: calendar training, prediction, and monitoring packaged with Docker Compose; the history forecast API is verified locally.** Data preparation, model comparison, MLflow tracking and registry, validation-based promotion, asynchronous training jobs, logged predictions, a persistent container runtime, and version-scoped Evidently reports displayed in Streamlit are implemented locally. Reported model errors below are validation results; final test evaluation remains reserved.
+> **Status: Docker Compose serves both calendar and history forecasts; monitoring remains calendar-only.** Data preparation, model comparison, MLflow tracking and registry, validation-based promotion, asynchronous training jobs, logged predictions, persistent model restoration, and version-scoped Evidently reports displayed in Streamlit are implemented locally. Reported model errors below are validation results; final test evaluation remains reserved.
+
+The model-performance results use UCI measurements. Synthetic observations are software-test fixtures; historical arrival times are simulated for the forecast experiment.
+
+| Component | Evidence and model identity | What the result supports |
+|---|---|---|
+| Calendar API (`/predict`), on the host or in Compose | Host calendar version 7: validation MAE 9.9233 kWh; recorded Docker retraining run, container version 3: 9.9241 kWh | Calendar-only estimates and calendar monitoring; a fresh restoration has its own version number and retains its exported model's provenance |
+| History forecast API (`/forecast`), on the host or in Compose | Host history version 1: fixed-validation MAE 6.7300 kWh, with its matched calendar fallback | A 15-minute forecast under the stated arrival assumptions; Compose restores the saved pair, while forecast-specific monitoring remains pending |
+| Automated test and CI demonstrations | Generated observations and test-only models | Software behavior, integration, and coverage; not accuracy on factory measurements |
+
+The local `steel-energy-mlops-runtime-v7.zip` is a **9 November 2026 calendar-runtime snapshot**. It predates the monitoring worker, Streamlit dashboard, and history forecast API. The current repository and that archive demonstrate different implementation stages.
 
 ## Project objective
 
@@ -16,7 +26,7 @@ Build a workflow that can:
 2. Train a regression pipeline and record its parameters, metrics, and artifacts.
 3. Compare candidate models with the current model before promotion.
 4. Expose training and prediction through a REST API and record requests and predictions.
-5. Report data drift in a dashboard and support investigation or retraining when appropriate.
+5. Report request and prediction distribution changes in a dashboard and support investigation.
 6. Start the complete system with Docker Compose and verify its behavior with automated tests.
 
 The focus is reproducibility and reliable model operation. MAE and RMSE quantify prediction errors in kWh. The intended use is estimating a facility's expected consumption pattern and supporting investigation of changes, with explicit limits on what calendar-only inputs can explain.
@@ -93,7 +103,9 @@ Seven configurations were screened using three expanding windows inside the trai
 | Latest available usage | 7.8716 | 17.3429 | 39.3100 | 20.8091 | -11.3837 |
 | Frozen history candidate | **6.7300** | **13.0324** | **29.1749** | **17.3278** | **-3.7196** |
 
-All predeclared checks pass. MAE is 14.5% lower than persistence and 33.2% lower than the matched calendar control. The candidate also improves MAE over persistence in both temporal halves (5.8777 versus 6.5711, and 7.5823 versus 9.1722). High usage means more than the training-only Q75 of 54.22 kWh, covering 140 validation targets. This matched calendar control excludes midnight fitting labels, so its score differs from the deployed calendar model's 9.9241 kWh. These results use additional past measurements and support continuing the forecast work; they do not establish statistical significance, energy savings, or performance under a different arrival delay.
+All predeclared checks pass. MAE is 14.5% lower than persistence and 33.2% lower than the matched calendar control. The candidate also improves MAE over persistence in both temporal halves (5.8777 versus 6.5711, and 7.5823 versus 9.1722). High usage means more than the training-only Q75 of 54.22 kWh, covering 140 validation targets. This matched calendar control excludes midnight fitting labels, so its score differs from the calendar-only host champion (9.9233 kWh) and Docker retraining result (9.9241 kWh). These results use additional past measurements and support continuing the forecast work; they do not establish statistical significance, energy savings, or performance under a different arrival delay.
+
+These 750 validation targets had already been inspected during earlier calendar-model development. Freezing the history candidate before this comparison does not make that partition an untouched test set or an independent final assessment.
 
 Machine-readable [selection](experiments/history_15min/selection.json) and [validation](experiments/history_15min/validation.json) snapshots preserve the frozen plans, hashes, all screened candidates and acceptance checks. The original source and availability/prediction traces are stored in MLflow experiment `steel-energy-dense-history-screen`: selection run `5fc6a173bd9c4d3b8bc6c2e8b603e030`, validation run `3ff1b50d2cc74358b0ef5889e89039b4`. With the original source and prepared data restored, replay the frozen validation without tuning:
 
@@ -148,7 +160,17 @@ curl --fail-with-body http://127.0.0.1:18001/forecast \
 
 Responses disclose `model_version`, `publication_run_id`, `evidence_run_id`, the training cutoff, the assumed-availability flag, and each target's `history_forecast` or `calendar_fallback` method. History predictions identify the actual source timestamp, declared arrival time, and age. Fallback results disclose `missing_history`, `stale_history`, or `midnight_target` and have null historical-source fields. Invalid readings, duplicate observation times, or forecasts preceding the model's training-label availability return `422`; missing/corrupt model pairs or unavailable storage return `503`. Both paths retain the frozen experiment's non-negative prediction clipping.
 
-Requests, actual input features and responses are logged to `steel-energy-forecast-prediction` with the HTTP request ID and pinned pair version. These runs are separate from the calendar monitoring experiment. Forecast-specific monitoring and portable Docker restoration of the pair remain subsequent work; the default Compose seed initializes the calendar model and `/forecast/ready` remains unavailable there until a forecast pair is provided.
+Requests, actual input features and responses are logged to `steel-energy-forecast-prediction` with the HTTP request ID and pinned pair version. These runs are separate from the calendar monitoring experiment. Forecast-specific monitoring remains subsequent work. The Compose initializer now restores the saved history/calendar pair from a separate forecast export, and API health checks require both prediction contracts to be ready.
+
+Export the existing pair without training or scoring it again:
+
+```bash
+steel-energy export-forecast --output artifacts/deployment/forecast
+```
+
+The export contains both fitted models, their file checksums, the frozen validation evidence, and the original publication/version identifiers. `init-forecast-runtime` verifies the export and prepared-data hashes, checks saved-model prediction parity, and records a restoration run before exposing the new store's alias. It does not run `fit`, tune parameters, or calculate a new accuracy estimate. Responses preserve `evidence_run_id` and expose `restored_from` with the source version, publication run, and seed checksum. Runtime version numbers belong to the new store. Restart initialization retains a compatible pair and no longer requires the original seed directory.
+
+The real-data Compose check matched all 750 frozen validation predictions both before and after API restart: 741 history routes, nine calendar fallbacks, and maximum absolute difference 0.0 kWh. Re-running initialization retained the same pair and publication run `1d5256bc93524cb98329c8bf7fd6138f`. Its restoration record reports `training_performed=false`; host champions and container calendar version 3 were retained. This establishes deployment parity with the saved experiment, not a new accuracy estimate. The local record is `artifacts/history-service/docker-proof.json`.
 
 For local verification against the original frozen predictions:
 
@@ -158,7 +180,7 @@ python -m experiments.history_15min.verify_service --url http://127.0.0.1:18001
 
 The live HTTP check reproduced **all 750 original validation predictions with maximum absolute difference 0.0 kWh**, using 741 history predictions and nine midnight fallbacks. A checked prediction was also reproduced exactly after restarting the server, without refitting. This verifies saved-model serving parity and does not constitute a new independent accuracy estimate. Publication run `6851b0eb09fd465c82c76c6a46866de9` serves history version 1; the calendar champion remains unchanged. The final test partition is still reserved.
 
-## Model comparison and practical meaning
+## Historical calendar comparisons and practical meaning
 
 The first experiment uses the fixed coursework sample, seed 42, and the same seven calendar predictors for every model. Hyperparameters and the winning learned family are selected **only inside the 3,500-row training partition**, using three expanding windows with comparable elapsed-time validation periods. Row counts can differ because the sample is irregularly spaced. Scaling is fitted inside each Ridge pipeline's CV fold.
 
@@ -385,23 +407,20 @@ STEEL_ENERGY_WORKSPACE=artifacts/mlflow streamlit run dashboard/app.py --browser
 
 ### Docker Compose runtime
 
-The portable runtime ZIP contains the project source, the prepared training and validation partitions, and the approved champion export. Extract it into a new directory and run the following from the extracted `steel-energy-mlops` directory with Docker and Compose installed.
+The instructions below target the **current Git checkout**. Restore the prepared data in `data/processed` and provide the calendar champion and forecast-pair exports before startup. The API, MLflow UI, calendar monitoring worker, and Streamlit dashboard share one application image and a named runtime volume; the dashboard mounts that volume read-only.
 
-```bash
-docker compose up --build -d --wait
-```
+The local archive `artifacts/releases/steel-energy-mlops-runtime-v7.zip` packages the calendar model exported from host version 7 and the source as of 9 November 2026. Its Compose configuration has no monitoring worker or Streamlit dashboard, and its source has no history forecast API. It is a historical calendar demo, not the current application package or the source of the 6.7300 kWh forecast result. The archive has not been regenerated for the current checkpoint.
 
-The initial build needs access to the Python base image and dependency packages. The initializer checks the data and model checksums and restores the approved model into a fresh registry. The ZIP supplies the runtime data and model files required by this command. It leaves the final test partition and local experiment history in the development workspace.
-
-For development from a Git checkout, the API and MLflow UI share one application image and a named volume. Restore the prepared data in `data/processed` and export an existing champion before starting. Git tracks the data metadata. Shared DVC/model artifact storage is still pending.
+The initial build needs access to the Python base image and dependency packages. The initializer checks the prepared data and model checksums and restores the approved model into a fresh registry. Git tracks metadata and code; the data/model files and shared DVC/model artifact storage must be supplied separately. The final test partition and local experiment history remain in the development workspace.
 
 For the current local experiment store, create the portable model export once in the activated Python environment:
 
 ```bash
 steel-energy export-model
+steel-energy export-forecast
 ```
 
-This writes `artifacts/deployment/champion`, including the saved pipeline, file checksums, original model/run IDs, feature contract, training/validation hashes, and original promotion policy. Export refuses to overwrite an existing directory. To export a later champion, choose a new parent, for example `steel-energy export-model --output artifacts/deployment-next/champion`, and set `STEEL_ENERGY_MODEL_SEEDS=./artifacts/deployment-next` for Compose. If no champion exists, export fails; a candidate must first qualify through normal training and promotion.
+These commands write `artifacts/deployment/champion` and `artifacts/deployment/forecast`, respectively. Exports refuse to overwrite an existing directory; retain an existing valid export and create only the missing one. To export later models, choose a new parent with `--output`, export both entries under it, and set `STEEL_ENERGY_MODEL_SEEDS` to that parent for Compose. Calendar exports preserve their original promotion policy; forecast exports preserve their frozen evidence and pair identity. Missing champions fail export and must first complete their respective validation/publication workflows.
 
 With those prerequisites available, start the container services with one command:
 
@@ -419,8 +438,11 @@ The container API exposes the same `/health`, `/ready`, `/predict`, `/train`, an
 |---|---|
 | `volume-init` | One-shot ownership setup for the application volume |
 | `initialize` | Verify and copy prepared train/validation files, then restore the exported champion if none exists |
+| `initialize-forecast` | Restore the verified fitted forecast pair, or retain an existing compatible pair |
 | `api` | Serve predictions and isolated asynchronous training jobs as user 10001 |
 | `mlflow` | Display the container experiment store and registry as user 10001 |
+| `monitor` | Refresh saved calendar request/prediction distribution reports |
+| `dashboard` | Display saved monitoring results with a read-only runtime mount |
 
 Initialization mounts the host's prepared data and model export read-only. It copies only `train.csv`, `validation.csv`, and `manifest.json`; the final test CSV is neither copied nor opened. Copying the existing files preserves the exact hashes used by the model: recomputing trigonometric features on a different operating system can change the last floating-point digit and therefore the CSV checksum. Feature values, file checksums, source cohort size, training cutoff, and model provenance are checked before accepting runtime data. Changed inputs fail initialization without overwriting an existing valid runtime dataset.
 
@@ -547,4 +569,4 @@ Development uses local feature branches and meaningful commits. Changes are push
 
 ## AI assistance
 
-AI assistance was used for dataset selection, sampling validation, repository organization, application code, model comparison, tracking integration, the prediction service, and tests. Generated changes and technical claims are checked against the source data, recorded experiments, and automated validation before being presented as completed results.
+AI tools assisted project development, including coding, debugging, and testing.

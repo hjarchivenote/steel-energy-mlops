@@ -2,23 +2,28 @@
 
 import json
 import os
+import shutil
 import subprocess
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
-from urllib.error import HTTPError
 from uuid import uuid4
 
 import numpy as np
 import pytest
 from mlflow.sklearn import load_model
 
+from steel_energy_mlops.data import ElectricalReadings, EnergyRecord
 from steel_energy_mlops.features import calendar_features
+from steel_energy_mlops.forecast_inputs import AvailableObservation
+from steel_energy_mlops.forecast_prediction import predict_forecast
+from steel_energy_mlops.forecast_runtime import export_forecast_pair
 from steel_energy_mlops.runtime import export_champion
 from steel_energy_mlops.training import train_models
 from tests.helpers import make_training_data
+from tests.forecast_helpers import make_forecast_pair
 
 
 def test_compose_build_restore_predict_and_train(tmp_path, pytestconfig, monkeypatch) -> None:
@@ -32,6 +37,17 @@ def test_compose_build_restore_predict_and_train(tmp_path, pytestconfig, monkeyp
     assert train_models(directory, workspace, families=("ridge",))["promoted"]
     seeds = tmp_path / "seeds"
     export_champion(workspace, seeds / "champion")
+    pair = make_forecast_pair(tmp_path / "forecast", record_count=5000)
+    export_forecast_pair(pair["workspace"], seeds / "forecast")
+    observation = {"timestamp": "2019-01-07T09:30:00", "available_at": "2019-01-07T09:45:00", "usage_kwh": 20.,
+                   "lagging_reactive_kvarh": 2., "leading_reactive_kvarh": 1.,
+                   "lagging_power_factor_percent": 80., "leading_power_factor_percent": 90.}
+    forecast_body = {"timestamps": ["2019-01-07T10:00:00", "2019-01-08T00:00:00"],
+                     "observations": [observation]}
+    reading = EnergyRecord(datetime(2019, 1, 7, 9, 30), 20., ElectricalReadings(2., 1., 80., 90.))
+    readings = (AvailableObservation(reading, datetime(2019, 1, 7, 9, 45)),)
+    forecast_times = tuple(datetime.fromisoformat(s) for s in forecast_body["timestamps"])
+    forecast_expected = predict_forecast(forecast_times, readings, pair["workspace"])["predictions"]
     model = load_model(str(seeds / "champion/model"))
     stamps = [(datetime(2019, 1, 7, 10) + timedelta(minutes=15 * index)).isoformat() for index in range(100)]
     expected = model.predict(np.asarray([calendar_features(datetime.fromisoformat(stamp)) for stamp in stamps]))
@@ -76,10 +92,12 @@ def test_compose_build_restore_predict_and_train(tmp_path, pytestconfig, monkeyp
         assert ready["model_version"] == "1" and ready["promotion_policy"] == "calendar-reference-v3"
         schema = request(api + "/openapi.json")[1]
         assert {"/forecast", "/forecast/ready"} <= set(schema["paths"])
-        # The default calendar seed cannot silently act as a history-model pair.
-        with pytest.raises(HTTPError) as unavailable:
-            request(api + "/forecast/ready")
-        assert unavailable.value.code == 503
+        forecast_ready = request(api + "/forecast/ready")[1]
+        assert forecast_ready["restored_from"]["publication_run_id"] == pair["published"]["run_id"]
+        forecast = request(api + "/forecast", forecast_body)[1]
+        assert [p["method"] for p in forecast["predictions"]] == ["history_forecast", "calendar_fallback"]
+        np.testing.assert_allclose([p["usage_kwh"] for p in forecast["predictions"]],
+                                   [p["usage_kwh"] for p in forecast_expected], rtol=0, atol=1e-8)
         assert compose("exec", "-T", "api", "id", "-u").stdout.strip() == "10001"
         with urlopen(ui + "/health", timeout=20) as response:
             assert response.status == 200
@@ -138,9 +156,13 @@ else:
             "(d/'result.json').write_bytes((p.parent/'result.json').read_bytes())"
         )
         compose("exec", "-T", "api", "python", "-c", seed_orphan)
+        shutil.rmtree(seeds / "forecast")  # A restored pair survives without its original mounted export.
         compose("restart", "api", "monitor")
         compose("up", "-d", "--wait", "--wait-timeout", "180")
         api = "http://" + compose("port", "api", "8000").stdout.strip()
+        forecast_again = request(api + "/forecast/ready")[1]
+        assert forecast_again["publication_run_id"] == forecast_ready["publication_run_id"]
+        assert forecast_again["model_version"] == forecast_ready["model_version"]
         recovered = request(api + f"/train/{orphan_id}")[1]
         assert recovered["status"] == "succeeded" and recovered["result"] == job["result"]
         worker_state = json.loads(compose("exec", "-T", "monitor", "cat",

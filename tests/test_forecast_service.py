@@ -1,6 +1,5 @@
 from copy import deepcopy
-from datetime import datetime, timedelta
-import hashlib
+from datetime import datetime
 import json
 from pathlib import Path
 import shutil
@@ -12,48 +11,22 @@ from fastapi.testclient import TestClient
 from filelock import FileLock
 import numpy as np
 import pytest
-from sklearn.ensemble import HistGradientBoostingRegressor, RandomForestRegressor
-from sklearn.pipeline import Pipeline
 from threadpoolctl import threadpool_limits
 
 from steel_energy_mlops import api, forecast_models as models, forecast_prediction as prediction
 from steel_energy_mlops.api import create_app
-from steel_energy_mlops.data import DataValidationError, ElectricalReadings, EnergyRecord, load_dataset
-from steel_energy_mlops.forecast_inputs import AvailableObservation, build_forecast_inputs
+from steel_energy_mlops.data import DataValidationError, ElectricalReadings, EnergyRecord
+from steel_energy_mlops.forecast_inputs import AvailableObservation
 from steel_energy_mlops.forecast_routing import build_forecast_routes
 from steel_energy_mlops.tracking import champion_version, store_client
-from steel_energy_mlops.training_data import load_training_data
-from tests.helpers import make_training_data
+from tests.forecast_helpers import make_forecast_pair
 
 
 @pytest.fixture(scope="module")
 def pair(tmp_path_factory):
-    root = tmp_path_factory.mktemp("forecast-pair")
-    directory = make_training_data(root)
-    data = load_training_data(directory)
-    source = root / "training_source.csv"
-    observations = tuple(AvailableObservation(row, row.timestamp + timedelta(minutes=15))
-                         for row in load_dataset(source).records if row.timestamp.hour or row.timestamp.minute)
-    features = np.asarray([row.values for row in build_forecast_inputs(data.train.timestamps, observations)])
-    mask = np.asarray([stamp.hour != 0 or stamp.minute != 0 for stamp in data.train.timestamps])
-    history = Pipeline([("model", HistGradientBoostingRegressor(**models.FROZEN_HISTORY_PARAMETERS))])
-    calendar = Pipeline([("model", RandomForestRegressor(**models.FROZEN_CALENDAR_PARAMETERS))])
-    with threadpool_limits(limits=1):
-        history.fit(features[mask], data.train.target[mask])
-        calendar.fit(data.train.features[mask], data.train.target[mask])
-    evidence = json.loads(Path("experiments/history_15min/validation.json").read_text())
-    evidence["run_id"] = "a" * 32  # Synthetic fixture; no real-data model or registry is used by these tests.
-    evidence["plan"]["train_sha256"] = data.train.sha256
-    evidence["plan"]["context_source_sha256"] = hashlib.sha256(source.read_bytes()).hexdigest()
-    evidence["validation_sha256"] = data.validation.sha256
-    evidence["fitted_label_rows"] = int(mask.sum())
-    workspace = root / "tracking"
-    cutoff = data.train.timestamps[-1].isoformat()
-    published = models.publish_forecast_pair(history, calendar, features[mask][:3], evidence, workspace,
-                                             training_cutoff=cutoff)
-    shutil.rmtree(directory)  # Every serving test runs without prepared train/validation/final test CSVs.
-    return {"workspace": workspace, "history": history, "calendar": calendar, "example": features[mask][:3],
-            "evidence": evidence, "published": published, "cutoff": cutoff}
+    session = make_forecast_pair(tmp_path_factory.mktemp("forecast-pair"))
+    shutil.rmtree(session["directory"])  # Serving remains independent of all prepared data files.
+    return session
 
 
 def observation_payload(stamp="2018-01-03T11:30:00", arrived="2018-01-03T11:45:00"):

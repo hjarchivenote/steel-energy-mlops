@@ -115,6 +115,12 @@ class ForecastRequest(PredictionRequest):
         return self
 
 
+class ForecastRestoration(BaseModel):
+    model_version: str
+    publication_run_id: str
+    seed_sha256: str
+
+
 class ForecastInfo(BaseModel):
     model_name: str
     model_version: str
@@ -124,6 +130,9 @@ class ForecastInfo(BaseModel):
     publication_run_id: str
     evidence_run_id: str
     train_last_timestamp: datetime
+    train_sha256: str
+    validation_sha256: str
+    restored_from: ForecastRestoration | None = None
     unit: Literal["kWh"]
     availability_is_assumed: Literal[True]
     forecast_horizon_minutes: Literal[15]

@@ -16,6 +16,7 @@ from steel_energy_mlops.data import DataValidationError
 from steel_energy_mlops.evaluation import evaluate_champion
 from steel_energy_mlops.input_audit import audit_inputs
 from steel_energy_mlops.forecast_models import DEFAULT_FORECAST_MODEL
+from steel_energy_mlops.forecast_runtime import export_forecast_pair, initialize_forecast_runtime
 from steel_energy_mlops.modeling import LEARNED_FAMILIES
 from steel_energy_mlops.monitoring import monitor_predictions
 from steel_energy_mlops.monitoring_worker import watch_monitoring
@@ -98,6 +99,16 @@ def main(arguments: Sequence[str] | None = None) -> int:
     initialize.add_argument("--model-seed", type=Path, required=True)
     initialize.add_argument("--model-name", default=DEFAULT_MODEL)
     initialize.add_argument("--expected-rows", type=int, default=5000)
+    forecast_export = commands.add_parser("export-forecast", help="Export a saved forecast pair and its evidence")
+    forecast_export.add_argument("--workspace", type=Path, default=DEFAULT_WORKSPACE)
+    forecast_export.add_argument("--model-name", default=DEFAULT_FORECAST_MODEL)
+    forecast_export.add_argument("--output", type=Path, default=Path("artifacts/deployment/forecast"))
+    forecast_init = commands.add_parser("init-forecast-runtime", help="Restore a forecast pair without training")
+    forecast_init.add_argument("--data", type=Path, required=True)
+    forecast_init.add_argument("--workspace", type=Path, required=True)
+    forecast_init.add_argument("--model-seed", type=Path, required=True)
+    forecast_init.add_argument("--model-name", default=DEFAULT_FORECAST_MODEL)
+    forecast_init.add_argument("--expected-rows", type=int, default=5000)
     args = parser.parse_args(arguments)
     try:
         if args.command == "prepare-data":
@@ -123,6 +134,11 @@ def main(arguments: Sequence[str] | None = None) -> int:
             return 0
         elif args.command == "export-model":
             result = export_champion(args.workspace, args.output, args.model_name)
+        elif args.command == "export-forecast":
+            result = export_forecast_pair(args.workspace, args.output, args.model_name)
+        elif args.command == "init-forecast-runtime":
+            result = initialize_forecast_runtime(args.data, args.workspace, args.model_seed, args.model_name,
+                                                 args.expected_rows)
         elif args.command == "init-runtime":
             result = initialize_runtime(args.prepared_data, args.data, args.workspace, args.model_seed,
                                         args.model_name, args.expected_rows)
@@ -132,6 +148,7 @@ def main(arguments: Sequence[str] | None = None) -> int:
         operations = {"prepare-data": "Data preparation", "train": "Model training", "predict": "Prediction",
                       "evaluate": "Validation diagnostics", "serve": "API startup",
                       "export-model": "Model export", "init-runtime": "Runtime initialization",
+                      "export-forecast": "Forecast export", "init-forecast-runtime": "Forecast restoration",
                       "monitor": "Prediction monitoring",
                       "watch-monitoring": "Automatic monitoring",
                       "audit-inputs": "Input audit"}
