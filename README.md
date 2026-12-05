@@ -18,6 +18,43 @@ The model-performance results use UCI measurements. Synthetic observations are s
 
 The local `steel-energy-mlops-runtime-v7.zip` is a **9 November 2026 calendar-runtime snapshot**. It predates the monitoring worker, Streamlit dashboard, and history forecast API. The current repository and that historical archive demonstrate different implementation stages. A revision-bound runnable demo can now be built with the packaging command below.
 
+## Run the verified demo
+
+The source checkout alone does not include the ignored model exports or dataset bytes. Obtain the revision-bound demo ZIP and its SHA256 from the maintainer, or build it from the restored local assets above. Do not substitute the older calendar-only runtime archive. The SHA256 should come from a trusted publication; the manifest inside an archive is not an independent trust source.
+
+Python 3.12+ can verify and install a supplied demo without installing MLflow, scikit-learn, Evidently, or the development environment. From a current source checkout, replace the example archive, digest and destination with the supplied values:
+
+```bash
+python demo.py verify /path/to/demo.zip --sha256 <published-sha256>
+python demo.py install --archive /path/to/demo.zip --sha256 <published-sha256> --destination /path/to/new-demo
+```
+
+An exact `.zip.sha256` sidecar can replace `--sha256` with `--checksum-file /path/to/demo.zip.sha256`. Obtain both files from a trusted source.
+
+Alternatively, `install --url <https-archive-url>` accepts a published HTTPS asset with the same mandatory `--sha256`. Downloads have time/size limits, HTTPS-only redirects and at most three transport attempts. A mismatching digest is never retried or accepted. Installation validates every archived file, uses a temporary staging directory and refuses to replace an existing destination. It leaves an `installation.json` receipt containing the source commit and archive digest.
+
+From the installed directory, the same dependency-free launcher diagnoses configuration, starts the isolated stack and checks the restored forecast identity:
+
+```bash
+python demo.py doctor
+python demo.py up
+python demo.py ready
+```
+
+`doctor` checks installed bytes, Docker/Compose availability and the three local ports. `up` runs the Compose build/start command; a first build can take several minutes. Shell `COMPOSE_*` and `STEEL_ENERGY_*` overrides are excluded so another project's settings cannot redirect this demo. All commands use the manifest's project name and Compose file. `down` stops that project and retains its runtime volume. Direct `docker compose up --build -d --wait` remains available.
+
+To populate both monitoring views with reproducible historical requests:
+
+```bash
+python demo.py replay
+python demo.py monitor --receipt /absolute/path/printed/by/replay.json
+python demo.py status
+```
+
+Replay submits up to 100 calendar timestamps and all 750 validation forecast timestamps from the packaged cohort. It supplies earlier source measurements under the already declared 15-minute arrival assumption, excludes ambiguous midnight source rows and retains the preceding 23:45 reading for 00:30 targets. It checks response order, model identity, finite predictions and routing labels. Each execution saves a separate receipt in `artifacts/demo-replays/` with the request run IDs, model versions and route counts. The monitor command waits for saved, version-matched calendar and forecast reports containing those exact run IDs; it then prints the dashboard location. Open Streamlit and select **Refresh saved results**.
+
+These are historical serving and monitoring checks. They do not train, promote, calculate prediction accuracy, or repeat the reserved final assessment. Drift reports compare logged input/prediction distributions with their existing training references. The forecast's midnight fallback and assumed arrival times remain explicit limitations. The existing final MAE of 6.5291 kWh comes from the separately recorded frozen assessment, not this demo replay.
+
 ## Project objective
 
 Build a workflow that can:
@@ -87,7 +124,7 @@ Only 14.2% of successive training observations are exactly 15 minutes apart. Und
 
 A same-row calculation using lagging reactive energy and power factor approximately reconstructs the target, with a median absolute difference of 0.0010 kWh among 2,786 eligible training rows. CO₂ has a training-target correlation of 0.991 and ambiguous units. These diagnostics motivate excluding same-row electrical measurements and CO₂. `Load_Type` remains excluded pending evidence of its derivation and availability before the forecast.
 
-MLflow records the input decisions, source hashes and timestamps for the candidate training features. The continuous-history experiment below now compares this input design with the calendar reference and a forecast that repeats the latest available consumption reading. The deployed service continues to use the calendar model.
+MLflow records the input decisions, source hashes and timestamps for the candidate training features. The continuous-history experiment below now compares this input design with the calendar reference and a forecast that repeats the latest available consumption reading. At that input-audit stage the service used the calendar model; the current runtime also serves the frozen history pair described below.
 
 ### Continuous history: frozen offline validation
 
@@ -500,7 +537,7 @@ Docker must be running; the first build needs internet access to obtain the pinn
 
 Stop this extracted demo from the same directory with `docker compose down`; its runtime volume remains available for a later restart. Rebuilding an archive requires the Git checkout, while starting an extracted demo requires neither Git nor the original local MLflow database. The source-checkout Compose ports below remain 18000/15001/18501.
 
-This is an executable demo/reproduction bundle, **not the final Moodle submission ZIP**. The Moodle upload separately requires the preprocessed dataset and one-page PDF with repository/screenshot locations. Required screenshots, the main-branch review and the minimum 50 meaningful commits remain separate completion checks.
+This is an executable demo/reproduction bundle, **not the final Moodle submission ZIP**. The Moodle upload separately requires the preprocessed dataset and one-page PDF with repository/screenshot locations. The repository contains execution screenshots under `docs/screenshots/`; submission packaging and Git history must still be checked separately against the coursework requirements.
 
 ### Docker Compose runtime
 
@@ -651,7 +688,7 @@ python -m pre_commit run --all-files
 
 The same checks run automatically before local commits and in GitHub Actions: Flake8 for Python files, Pyright standard mode for `src/`, pytest with branch coverage, and separate minimum 95% coverage gates for `src/` and `tests/`. No application or test files are omitted from coverage.
 
-Changes to runtime source, Docker configuration, dependencies, or the integration-test fixtures also trigger a Compose smoke test in pre-commit. GitHub Actions runs it through the same hooks. The test generates 5,000 synthetic observations, trains and exports a Ridge model, builds the application image, and starts the API and MLflow with a new volume and dynamically assigned local ports. It verifies model readiness, non-root execution, prediction values, recorded prediction artifacts, Evidently HTML generation from 100 HTTP prediction rows, and completion of a training request that retains the incumbent. It also restarts the API with a completed legacy job left running under an unrelated PID, verifies recovery, and admits another training request. The test cleans up its project containers, volume, network, and image.
+Changes to runtime source, Docker configuration, dependencies, or the integration-test fixtures also trigger a Compose smoke test in pre-commit. GitHub Actions runs it through the same hooks on pull requests and pushes to `main`. Numerical libraries use one thread, matching the runtime budget; feature-branch uploads do not duplicate a pull-request run. The test generates 5,000 synthetic observations, trains and exports a Ridge model, builds the application image, and starts the API and MLflow with a new volume and dynamically assigned local ports. It verifies model readiness, non-root execution, prediction values, recorded prediction artifacts, Evidently HTML generation from 100 HTTP prediction rows, and completion of a training request that retains the incumbent. It also restarts the API with a completed legacy job left running under an unrelated PID, verifies recovery, and admits another training request. The test cleans up its project containers, volume, network, and image.
 
 Run this check directly with Docker and Compose available in the activated development environment.
 
