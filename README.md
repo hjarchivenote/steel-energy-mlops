@@ -206,6 +206,30 @@ python -m experiments.history_15min.evaluate_final evaluate --protocol artifacts
 
 Existing protocols refuse overwrites; completed outputs are reused after integrity checks without reopening the final labels. Incomplete attempts cannot silently start a second assessment. Reproductions of these fixed decisions are not new independent evaluations. The final cohort is now assessed and must not be used to adjust this model or its criteria; a future model change needs a separate development and evaluation plan.
 
+### Supplementary midnight audit of one development candidate
+
+The midnight weakness in v1 prompted a separate, post-final development experiment. The original 5,000 targets, v1 weights, serving alias, and 750-target final result above are retained. The candidate is **not deployed**, and v1's 6.5291 kWh final MAE must not be attributed to it.
+
+A [six-candidate screen](experiments/history_15min/midnight_development/screen.json) used only training observations and three chronological windows after eight initial midnight labels. Calendar-only profiles conservatively embargoed each nominal midnight training label for 24 hours plus 15 minutes, covering both plausible date interpretations. A bare history estimate reduced pooled CV MAE from 18.0660 to 1.7180 kWh but worsened the sole high-usage error from 32.2041 to 41.0859 kWh; it was rejected. A single follow-up rule repeats the latest available usage only when the fixed history estimate agrees within 10% of the training-only Q75 (5.422 kWh for the final fitted pair), with history age at origin between 15 and 30 minutes. Otherwise it retains the calendar value.
+
+That [agreement candidate](experiments/history_15min/midnight_development/candidate/result.json) achieved CV MAE 1.2478 kWh on 35 training-window midnight targets while retaining the control's high-usage error. It then **failed the existing validation guard**: on nine validation midnight targets, MAE increased from 0.5140 to 0.6800 kWh and RMSE from 0.7712 to 0.9896 kWh. All non-midnight predictions were unchanged. This failure is preserved and is not overridden by the supplementary result below.
+
+An additional cohort was fixed using timestamps only: **88 original-source midnight records after the training cutoff, excluding every one of the original 5,000 target timestamps**. Neither candidate parameters nor weights were adjusted. The [supplementary protocol](experiments/history_15min/midnight_audit_protocol.json) pinned the complete timestamp list, candidate, seed, source/code checksums, and criteria before evaluating those target values. These are supplementary midnight targets, not a replacement or extension of the official 750-target test score.
+
+| Supplementary 88-target midnight audit | MAE (kWh) | RMSE (kWh) | P95 absolute error (kWh) | High-usage absolute error (one target, kWh) |
+|---|---:|---:|---:|---:|
+| Existing calendar fallback | 8.6098 | 16.9256 | 34.6513 | 83.9136 |
+| Agreement-guarded recent usage | **2.1251** | **9.7556** | **2.0340** | **83.1900** |
+
+MAE is 75.32% lower on these same 88 targets. All predeclared supplementary reference checks pass, with 85 replacements and three retained calendar estimates. The high-usage evidence is only **one case**, and its 83.19 kWh error remains substantial. Improvement is concentrated in the later half: the first-half MAE changes from 2.3882 to 2.4011 kWh, while the second half changes from 14.8314 to 1.8492 kWh. Together with the nine-target validation regression, this limits claims of uniform improvement or reliable peak prediction. No date is shifted, and unresolved midnight semantics still prevent a physical 15-minute forecasting claim for midnight targets.
+
+The [machine-readable audit](experiments/history_15min/midnight_audit.json) records run `ce3f6c63e12e45178518d05fc2f23e77` in `artifacts/midnight-supplementary/mlflow`; all 88 predictions, observed values, input timestamps and replacement decisions are retained there. The audit performs no fitting, does not rescore the original final partition, and never promotes the candidate. Existing protocols refuse overwrites and completed audit outputs are integrity-checked and reused without rescoring.
+
+```bash
+python -m experiments.history_15min.audit_midnight freeze --candidate experiments/history_15min/midnight_development/candidate/candidate.json --protocol artifacts/midnight-audit-reproduction/protocol.json
+python -m experiments.history_15min.audit_midnight evaluate --candidate experiments/history_15min/midnight_development/candidate/candidate.json --protocol artifacts/midnight-audit-reproduction/protocol.json --output artifacts/midnight-audit-reproduction
+```
+
 ## Historical calendar comparisons and practical meaning
 
 The first experiment uses the fixed coursework sample, seed 42, and the same seven calendar predictors for every model. Hyperparameters and the winning learned family are selected **only inside the 3,500-row training partition**, using three expanding windows with comparable elapsed-time validation periods. Row counts can differ because the sample is irregularly spaced. Scaling is fitted inside each Ridge pipeline's CV fold.
