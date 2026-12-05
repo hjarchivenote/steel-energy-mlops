@@ -118,3 +118,11 @@ def test_filenames_cannot_collide_on_case_insensitive_or_unicode_filesystems(tmp
     make_archive(path, {name: b"fixture" for name in names})
     with pytest.raises(DataValidationError, match="conflicting"):
         verify_package(path)
+
+
+@pytest.mark.parametrize("changes,payload", [({"source_commit": int("1" * 40)}, None), ({}, {".": b"x"})])
+def test_manifest_identity_and_file_paths_retain_strict_json_types(tmp_path, changes, payload):
+    path = tmp_path / "fixture.zip"
+    make_archive(path, payload=payload, manifest_changes=changes)
+    with pytest.raises(DataValidationError):
+        verify_package(path)

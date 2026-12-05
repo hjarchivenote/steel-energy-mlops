@@ -72,3 +72,18 @@ def test_extraction_failure_rolls_back(tmp_path, monkeypatch):
         install_package(archive, tmp_path / "demo", digest)
     assert not (tmp_path / "demo").exists()
     assert not list(tmp_path.glob(".steel-install-*"))
+
+
+def test_installer_bounds_local_copy_and_reserves_its_receipt(tmp_path, monkeypatch):
+    from steel_energy_mlops import release_install
+    archive = tmp_path / "demo.zip"
+    make_archive(archive, {"installation.json": b"cannot replace installer metadata"})
+    digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+    target = tmp_path / "demo"
+    with pytest.raises(DataValidationError, match="reserved"):
+        install_package(archive, target, digest)
+    assert not target.exists()
+    monkeypatch.setattr(release_install, "MAX_TOTAL_BYTES", 1)
+    with pytest.raises(DataValidationError, match="size limit"):
+        install_package(archive, target, digest)
+    assert not target.exists()

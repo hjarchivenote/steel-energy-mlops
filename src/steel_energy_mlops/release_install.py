@@ -8,12 +8,14 @@ from typing import Any
 import zipfile
 
 from steel_energy_mlops.data import DataValidationError
-from steel_energy_mlops.release_archive import PREFIX, verify_package
+from steel_energy_mlops.release_archive import MAX_TOTAL_BYTES, PREFIX, verify_package
 from steel_energy_mlops.release_integrity import require_sha256, verify_sha256
 
 
 def install_package(archive: Path, destination: Path, sha256: str) -> dict[str, Any]:
     require_sha256(sha256)
+    if archive.stat().st_size > MAX_TOTAL_BYTES:
+        raise DataValidationError("The local demo archive exceeds its installation size limit.")
     destination = destination.absolute()
     if destination.exists() or destination.is_symlink():
         raise DataValidationError("Choose a new installation directory; existing work is never replaced.")
@@ -30,6 +32,8 @@ def install_package(archive: Path, destination: Path, sha256: str) -> dict[str, 
             shutil.copyfile(archive, snapshot)
             verify_sha256(snapshot, sha256)
             manifest = verify_package(snapshot)
+            if "installation.json" in manifest["files"]:
+                raise DataValidationError("The archive contains a reserved installation receipt path.")
             project = staging / "project"
             project.mkdir()
             with zipfile.ZipFile(snapshot) as package:

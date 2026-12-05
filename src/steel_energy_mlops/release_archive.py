@@ -24,7 +24,7 @@ def _sha(data: bytes) -> str:
 
 def _safe(name: str) -> bool:
     path = PurePosixPath(name)
-    return (not any(ord(char) < 32 or char == ":" for char in name)
+    return (name != "." and not any(ord(char) < 32 or char == ":" for char in name)
             and str(path) == name and not path.is_absolute() and ".." not in path.parts and "\\" not in name
             and not set(path.parts) & {".git", ".venv", "__pycache__", "mlruns", "mlartifacts"}
             and path.suffix not in (".db", ".sqlite", ".sqlite3", ".pem", ".key")
@@ -35,7 +35,8 @@ def _manifest(raw: bytes) -> dict[str, Any]:
     value = json.loads(raw)
     if (not isinstance(value, dict) or type(value.get("format_version")) is not int
             or value["format_version"] != 1 or not isinstance(value.get("files"), dict) or not value["files"]
-            or re.fullmatch(r"[0-9a-f]{40}", str(value.get("source_commit"))) is None):
+            or not isinstance(value.get("source_commit"), str)
+            or re.fullmatch(r"[0-9a-f]{40}", value["source_commit"]) is None):
         raise DataValidationError("The demo archive manifest is incomplete or incompatible.")
     for name, record in value["files"].items():
         if (not isinstance(name, str) or not isinstance(record, dict)
