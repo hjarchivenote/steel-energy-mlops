@@ -19,9 +19,9 @@ stages:
       size: 231
     - path: src/steel_energy_mlops
       hash: md5
-      md5: ce9111e111f134aed92e4e0ceb3d5639.dir
-      size: 181693
-      nfiles: 27
+      md5: 4d06a1f8f5bd51b3f7bb8fed04ab955e.dir
+      size: 226084
+      nfiles: 30
     outs:
     - path: data/processed
       hash: md5

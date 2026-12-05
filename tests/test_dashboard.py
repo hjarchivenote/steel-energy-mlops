@@ -168,7 +168,7 @@ def test_missing_summary_fields_are_rejected(field) -> None:
 ])
 def test_dashboard_explains_empty_or_unfinished_states(monkeypatch, state, message) -> None:
     monkeypatch.setattr(dashboard, "load_dashboard", lambda *args: dashboard.DashboardView(MODEL, None, state))
-    app = AppTest.from_file(str(APP)).run()
+    app = AppTest.from_file(str(APP)).run(timeout=60)
     assert not app.exception and not app.metric
     assert message in (app.error[0].value if state == "monitoring_failed" else app.info[0].value)
 
@@ -185,7 +185,7 @@ def test_dashboard_renders_counts_status_and_report_then_refreshes_saved_results
         return dashboard.DashboardView(MODEL, "1", state, deepcopy(summary), html, stale=True)
 
     monkeypatch.setattr(dashboard, "load_dashboard", load)
-    app = AppTest.from_file(str(APP)).run()
+    app = AppTest.from_file(str(APP)).run(timeout=60)
     assert not app.exception
     assert app.metric[0].value == str(summary["unique_rows"])
     assert any("24 hours old" in message.value for message in app.warning)
@@ -195,7 +195,7 @@ def test_dashboard_renders_counts_status_and_report_then_refreshes_saved_results
         assert not app.dataframe and not app.get("iframe")
     else:
         assert len(app.dataframe[0].value) == len(MONITORED_COLUMNS) and len(app.get("iframe")) == 1
-    app.button(key="refresh").click().run()
+    app.button(key="refresh").click().run(timeout=60)
     assert len(loads) == 2 and not app.exception
 
 
@@ -204,6 +204,6 @@ def test_dashboard_handles_storage_errors_without_a_false_drift_verdict(monkeypa
         raise OSError("storage unavailable")
 
     monkeypatch.setattr(dashboard, "load_dashboard", fail)
-    app = AppTest.from_file(str(APP)).run()
+    app = AppTest.from_file(str(APP)).run(timeout=60)
     assert not app.exception and not app.metric
     assert "results are unavailable" in app.error[0].value

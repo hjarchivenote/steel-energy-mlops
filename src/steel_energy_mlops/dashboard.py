@@ -14,6 +14,7 @@ from sqlalchemy.exc import SQLAlchemyError
 import streamlit as st
 
 from steel_energy_mlops.data import DataValidationError
+from steel_energy_mlops.forecast_dashboard import render_forecast_panel
 from steel_energy_mlops.monitoring import DRIFT_THRESHOLD, MINIMUM_ROWS, MONITORED_COLUMNS
 from steel_energy_mlops.tracking import champion_version, require_compatible_version, validate_model_name
 
@@ -119,6 +120,10 @@ def render_dashboard(workspace: Path, model_name: str) -> None:
     st.set_page_config(page_title="Steel Energy · Monitoring", page_icon="⚡", layout="wide")
     st.title("Steel Energy · Monitoring")
     st.caption("Request schedules and prediction distributions · Saved monitoring snapshots")
+    contract = st.selectbox("Prediction service", ("Calendar profile", "15-minute forecast"), key="monitor_contract")
+    if contract == "15-minute forecast":
+        render_forecast_panel(workspace)
+        return
     st.button("Refresh saved results", key="refresh")
     try:
         view = load_dashboard(workspace, model_name)

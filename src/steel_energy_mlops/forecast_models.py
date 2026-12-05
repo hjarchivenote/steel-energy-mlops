@@ -223,10 +223,9 @@ def require_forecast_bundle(manifest: Any, evidence: Any, tags: dict[str, str]) 
     return models
 
 
-def load_forecast_pair(workspace: Path, model_name: str = DEFAULT_FORECAST_MODEL):
-    """Resolve the alias once and verify both model references against one finished publication run."""
+def _pinned_forecast_pair(client, model_name: str):
+    """Verify one pinned publication without deserializing estimators."""
     validate_model_name(model_name)
-    client = store_client(workspace)
     version = champion_version(client, model_name)
     if version is None or version.tags.get("feature_contract") != FORECAST_FEATURE_CONTRACT:
         raise DataValidationError("No compatible history forecast champion is available.")
@@ -241,8 +240,6 @@ def load_forecast_pair(workspace: Path, model_name: str = DEFAULT_FORECAST_MODEL
         raise DataValidationError("Forecast estimators must belong to the same publication run.")
     if models["history"] != version.source or models["history"] == models["calendar"]:
         raise DataValidationError("Forecast history reference must match the registry and use a distinct fallback.")
-    history = _require_model(load_checked_model(load_model, models["history"]), len(FORECAST_FEATURE_NAMES))
-    calendar = _require_model(load_checked_model(load_model, models["calendar"]), len(FEATURE_NAMES))
     metadata = {"model_name": model_name, "model_version": str(version.version),
                 "feature_contract": FORECAST_FEATURE_CONTRACT, "routing_policy": FORECAST_ROUTING_POLICY,
                 "publication_policy": FORECAST_PUBLICATION_POLICY, "evidence_run_id": manifest["evidence_run_id"],
@@ -252,4 +249,16 @@ def load_forecast_pair(workspace: Path, model_name: str = DEFAULT_FORECAST_MODEL
                 "restored_from": manifest.get("restored_from"),
                 "forecast_horizon_minutes": 15, "minimum_history_delay_minutes": 15,
                 "maximum_history_age_at_origin_minutes": 30}
+    return models, metadata
+
+
+def forecast_metadata(client, model_name: str = DEFAULT_FORECAST_MODEL) -> dict[str, Any]:
+    return _pinned_forecast_pair(client, model_name)[1]
+
+
+def load_forecast_pair(workspace: Path, model_name: str = DEFAULT_FORECAST_MODEL):
+    """Pin and validate the publication, then load both fitted estimators."""
+    models, metadata = _pinned_forecast_pair(store_client(workspace), model_name)
+    history = _require_model(load_checked_model(load_model, models["history"]), len(FORECAST_FEATURE_NAMES))
+    calendar = _require_model(load_checked_model(load_model, models["calendar"]), len(FEATURE_NAMES))
     return history, calendar, metadata

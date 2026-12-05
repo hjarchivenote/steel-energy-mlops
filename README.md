@@ -6,14 +6,14 @@ This project uses measurements from a South Korean steel manufacturing facility 
 
 The repository supports an MLOps semester project at Óbuda University and will also serve as a portfolio project. The coursework uses a fixed 5,000-record target sample. A separate offline forecast experiment supplements it with earlier measurements from the original continuous source; it does not expand the target cohort or change its partitions.
 
-> **Status: Docker Compose serves both calendar and history forecasts; monitoring remains calendar-only.** Data preparation, model comparison, MLflow tracking and registry, validation-based promotion, asynchronous training jobs, logged predictions, persistent model restoration, and version-scoped Evidently reports displayed in Streamlit are implemented locally. Reported model errors below are validation results; final test evaluation remains reserved.
+> **Status: Docker Compose serves and monitors both calendar and history forecasts.** Data preparation, model comparison, MLflow tracking and registry, validation-based promotion, asynchronous training jobs, logged predictions, persistent model restoration, and version-scoped Evidently reports displayed in Streamlit are implemented locally. Reported model errors below are validation results; final test evaluation remains reserved.
 
 The model-performance results use UCI measurements. Synthetic observations are software-test fixtures; historical arrival times are simulated for the forecast experiment.
 
 | Component | Evidence and model identity | What the result supports |
 |---|---|---|
 | Calendar API (`/predict`), on the host or in Compose | Host calendar version 7: validation MAE 9.9233 kWh; recorded Docker retraining run, container version 3: 9.9241 kWh | Calendar-only estimates and calendar monitoring; a fresh restoration has its own version number and retains its exported model's provenance |
-| History forecast API (`/forecast`), on the host or in Compose | Host history version 1: fixed-validation MAE 6.7300 kWh, with its matched calendar fallback | A 15-minute forecast under the stated arrival assumptions; Compose restores the saved pair, while forecast-specific monitoring remains pending |
+| History forecast API (`/forecast`), on the host or in Compose | Host history version 1: fixed-validation MAE 6.7300 kWh, with its matched calendar fallback | A 15-minute forecast under the stated arrival assumptions; Compose restores the saved pair and monitors its inputs, predictions, and fallback mix |
 | Automated test and CI demonstrations | Generated observations and test-only models | Software behavior, integration, and coverage; not accuracy on factory measurements |
 
 The local `steel-energy-mlops-runtime-v7.zip` is a **9 November 2026 calendar-runtime snapshot**. It predates the monitoring worker, Streamlit dashboard, and history forecast API. The current repository and that archive demonstrate different implementation stages.
@@ -113,7 +113,7 @@ Machine-readable [selection](experiments/history_15min/selection.json) and [vali
 python -m experiments.history_15min.replay_validation
 ```
 
-The replay verifies original, training and validation hashes, logs to a separate local store, and never opens the final test CSV or registers a model. Tests use synthetic data to check availability, midnight fallback, future-value isolation, target integrity and rejection of unavailable labels. The default Docker stack and its monitoring use the calendar contract; the separate local history forecast API is described below. The final test remains unscored.
+The replay verifies original, training and validation hashes, logs to a separate local store, and never opens the final test CSV or registers a model. Tests use synthetic data to check availability, midnight fallback, future-value isolation, target integrity and rejection of unavailable labels. The Docker stack serves and monitors both prediction contracts; the history forecast API is described below. The final test remains unscored.
 
 ### Shared history input routing
 
@@ -160,7 +160,7 @@ curl --fail-with-body http://127.0.0.1:18001/forecast \
 
 Responses disclose `model_version`, `publication_run_id`, `evidence_run_id`, the training cutoff, the assumed-availability flag, and each target's `history_forecast` or `calendar_fallback` method. History predictions identify the actual source timestamp, declared arrival time, and age. Fallback results disclose `missing_history`, `stale_history`, or `midnight_target` and have null historical-source fields. Invalid readings, duplicate observation times, or forecasts preceding the model's training-label availability return `422`; missing/corrupt model pairs or unavailable storage return `503`. Both paths retain the frozen experiment's non-negative prediction clipping.
 
-Requests, actual input features and responses are logged to `steel-energy-forecast-prediction` with the HTTP request ID and pinned pair version. These runs are separate from the calendar monitoring experiment. Forecast-specific monitoring remains subsequent work. The Compose initializer now restores the saved history/calendar pair from a separate forecast export, and API health checks require both prediction contracts to be ready.
+Requests, actual input features and responses are logged to `steel-energy-forecast-prediction` with the HTTP request ID and pinned pair version. These runs feed a separate forecast monitoring experiment described below. The Compose initializer restores the saved history/calendar pair from a separate forecast export, and API health checks require both prediction contracts to be ready.
 
 Export the existing pair without training or scoring it again:
 
@@ -391,11 +391,28 @@ steel-energy watch-monitoring --data data/processed --workspace artifacts/mlflow
 
 This is a single-host polling service using the shared workspace, not a distributed scheduler. Saved prediction artifacts are treated as immutable inputs identified by their run IDs. There is no automatic retraining based on a drift signal.
 
+### Forecast input and fallback monitoring
+
+The `monitor-forecast` command monitors `/forecast` runs for one pinned model version and publication. Its portable reference is built from the **3,500 training targets only**, using the verified continuous source through the training cutoff. The reference contains 3,457 history routes and 43 intentional midnight fallbacks. Exporting it uses the fitted pair without fitting or calculating prediction error; validation and final test CSVs are not opened. Checksums bind the reference to the source publication, training partition, and original context. A restored pair must retain that source identity.
+
+```bash
+steel-energy export-forecast-reference
+steel-energy monitor-forecast --reference artifacts/deployment/forecast-reference --workspace artifacts/mlflow
+```
+
+Each snapshot deduplicates target times, retaining the newest request, and reports history usage, midnight fallback, missing history, stale history, and total fallback share. Canonical request observations, routing, recorded inputs, response identity, and historical availability are checked before counting a run. Invalid artifacts fail the attempt. The all-route report compares calendar inputs, predicted consumption, and routing reasons. The separate history report compares the five past sensor readings, measurement age, and predictions **only for rows that used the history model**. Fallback sensor fields remain missing and are not treated as zero measurements.
+
+Each scope requires at least 100 distinct current targets and 100 reference rows. Smaller scopes show counts with `insufficient_data` and no drift verdict. Distances use the same 0.1 threshold and 12-decimal monitoring rounding as calendar monitoring. Categorical columns and constant reference columns use Jensen–Shannon distance; other numeric columns use normalized Wasserstein distance. A signal identifies a distribution change in the selected requests, not an accuracy loss or statistical significance.
+
+The `steel-energy-forecast-monitoring` experiment stores `monitoring_summary.json`, `reference_manifest.json`, and `current_forecasts.csv`. Eligible scopes also save their Evidently JSON and HTML reports (`forecast_mix.html`, `history_inputs.html`). The Compose `monitor-forecast` service uses the same refresh, retry, and shutdown policy as the calendar worker, with a separate `forecast_monitoring.lock` and `forecast_monitoring_service.json`. It reads the portable reference from `/seed/forecast-reference`; it needs no original source file or validation/test CSVs. For a manual refresh in the default stack, use `docker compose exec -T monitor-forecast steel-energy monitor-forecast --reference /seed/forecast-reference --workspace /runtime/mlflow` with the default stack.
+
+Historical arrival times remain assumed, and available requests are offline replays rather than a live factory feed. Observed target consumption is unavailable to this monitor: it assesses neither accuracy nor energy savings and never trains or promotes a model. The final test remains unscored.
+
 ### Monitoring dashboard
 
 The Compose stack includes a Streamlit dashboard at [http://127.0.0.1:18501](http://127.0.0.1:18501). It reads the latest monitoring attempt for the deployed model version and training checksum. The runtime volume is mounted read-only in this container. Viewing or refreshing the page does not generate a report, train a model, or change the registry.
 
-The dashboard shows unique prediction times, the required sample size, reference rows, removed duplicates, and the saved snapshot time. With sufficient data, it displays per-column distances and the saved Evidently HTML report. Insufficient data, missing results, running or failed attempts, and storage errors have distinct messages. A latest failed or unfinished attempt hides earlier results; incompatible or inconsistent saved summaries are rejected. Snapshots older than 24 hours and snapshots reaching the request limit carry warnings. A lack of detected drift is not displayed as proof of prediction quality.
+Select **Calendar profile** or **15-minute forecast** to view the corresponding saved monitoring. The dashboard shows unique prediction times, the required sample size, reference rows, removed duplicates, and the saved snapshot time. The forecast panel adds routing counts and fallback share, with separate all-route and historical-input reports. With sufficient data, panels display per-column distances and saved Evidently HTML. Insufficient data, missing results, running or failed attempts, and storage errors have distinct messages. A latest failed or unfinished attempt hides earlier results; incompatible or inconsistent saved summaries are rejected. Snapshots older than 24 hours and snapshots reaching the request limit carry warnings. A lack of detected drift is not displayed as proof of prediction quality.
 
 After collecting predictions, the monitor service updates the saved snapshot on its next check. Select **Refresh saved results** to load it; this button does not itself run monitoring. The manual `monitor` command remains available. `STEEL_ENERGY_DASHBOARD_PORT` changes the local Compose port. For development outside Docker:
 
@@ -407,7 +424,7 @@ STEEL_ENERGY_WORKSPACE=artifacts/mlflow streamlit run dashboard/app.py --browser
 
 ### Docker Compose runtime
 
-The instructions below target the **current Git checkout**. Restore the prepared data in `data/processed` and provide the calendar champion and forecast-pair exports before startup. The API, MLflow UI, calendar monitoring worker, and Streamlit dashboard share one application image and a named runtime volume; the dashboard mounts that volume read-only.
+The instructions below target the **current Git checkout**. Restore the prepared data in `data/processed` and provide the calendar champion, forecast-pair, and forecast-reference exports before startup. The API, MLflow UI, both monitoring workers, and Streamlit dashboard share one application image and a named runtime volume; the dashboard mounts that volume read-only.
 
 The local archive `artifacts/releases/steel-energy-mlops-runtime-v7.zip` packages the calendar model exported from host version 7 and the source as of 9 November 2026. Its Compose configuration has no monitoring worker or Streamlit dashboard, and its source has no history forecast API. It is a historical calendar demo, not the current application package or the source of the 6.7300 kWh forecast result. The archive has not been regenerated for the current checkpoint.
 
@@ -418,9 +435,10 @@ For the current local experiment store, create the portable model export once in
 ```bash
 steel-energy export-model
 steel-energy export-forecast
+steel-energy export-forecast-reference
 ```
 
-These commands write `artifacts/deployment/champion` and `artifacts/deployment/forecast`, respectively. Exports refuse to overwrite an existing directory; retain an existing valid export and create only the missing one. To export later models, choose a new parent with `--output`, export both entries under it, and set `STEEL_ENERGY_MODEL_SEEDS` to that parent for Compose. Calendar exports preserve their original promotion policy; forecast exports preserve their frozen evidence and pair identity. Missing champions fail export and must first complete their respective validation/publication workflows.
+These commands write `artifacts/deployment/champion`, `artifacts/deployment/forecast`, and `artifacts/deployment/forecast-reference`, respectively. The reference export also requires the verified original source (`--source`) and prepared training data (`--data`). Exports refuse to overwrite an existing directory; retain existing valid exports and create only missing entries. To export later models, choose a new parent with `--output`, export all three entries under it, and set `STEEL_ENERGY_MODEL_SEEDS` to that parent for Compose. Calendar exports preserve their original promotion policy; forecast exports preserve their frozen evidence and pair identity. Missing champions fail export and must first complete their respective validation/publication workflows.
 
 With those prerequisites available, start the container services with one command:
 
@@ -442,11 +460,12 @@ The container API exposes the same `/health`, `/ready`, `/predict`, `/train`, an
 | `api` | Serve predictions and isolated asynchronous training jobs as user 10001 |
 | `mlflow` | Display the container experiment store and registry as user 10001 |
 | `monitor` | Refresh saved calendar request/prediction distribution reports |
+| `monitor-forecast` | Refresh forecast input, prediction, and fallback-mix reports |
 | `dashboard` | Display saved monitoring results with a read-only runtime mount |
 
 Initialization mounts the host's prepared data and model export read-only. It copies only `train.csv`, `validation.csv`, and `manifest.json`; the final test CSV is neither copied nor opened. Copying the existing files preserves the exact hashes used by the model: recomputing trigonometric features on a different operating system can change the last floating-point digit and therefore the CSV checksum. Feature values, file checksums, source cohort size, training cutoff, and model provenance are checked before accepting runtime data. Changed inputs fail initialization without overwriting an existing valid runtime dataset.
 
-The portable export transfers the **existing champion only**, rather than the entire host experiment history. Initialization reloads that fitted pipeline and records a restoration run in the separate container registry, preserving the original promotion policy and source version/run IDs. It does not retrain or award a new policy approval. Legacy and v2 exports retain their original policy; new `/train` jobs must pass `calendar-reference-v3` to replace the incumbent. Runtime registry version numbers belong to the new store and may differ from host version numbers. A separate portable export of host version 7 is available locally at `artifacts/deployment-v7/champion`; choose `STEEL_ENERGY_MODEL_SEEDS=./artifacts/deployment-v7` when initializing a fresh volume from it. An existing volume retains its own champion.
+The portable export transfers the **existing champion only**, rather than the entire host experiment history. Initialization reloads that fitted pipeline and records a restoration run in the separate container registry, preserving the original promotion policy and source version/run IDs. It does not retrain or award a new policy approval. Legacy and v2 exports retain their original policy; new `/train` jobs must pass `calendar-reference-v3` to replace the incumbent. Runtime registry version numbers belong to the new store and may differ from host version numbers. A separate portable export of host version 7 is available locally at `artifacts/deployment-v7/champion`; include compatible `forecast` and `forecast-reference` exports under that parent before selecting `STEEL_ENERGY_MODEL_SEEDS=./artifacts/deployment-v7` for a fresh volume. An existing volume retains its own champion.
 
 The named volume `steel-energy-mlops_runtime` holds prepared training data, the SQLite database, models, prediction artifacts, HTTP audit records, and training-job results. API and UI use the same `/runtime` path so stored artifact locations remain valid in both containers. Restart initialization validates the data against the existing champion and retains that champion without importing another model version. Host artifacts and the host SQLite store are separate.
 

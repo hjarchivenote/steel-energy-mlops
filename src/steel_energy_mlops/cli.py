@@ -16,6 +16,7 @@ from steel_energy_mlops.data import DataValidationError
 from steel_energy_mlops.evaluation import evaluate_champion
 from steel_energy_mlops.input_audit import audit_inputs
 from steel_energy_mlops.forecast_models import DEFAULT_FORECAST_MODEL
+from steel_energy_mlops.forecast_monitoring import export_forecast_reference, monitor_forecasts
 from steel_energy_mlops.forecast_runtime import export_forecast_pair, initialize_forecast_runtime
 from steel_energy_mlops.modeling import LEARNED_FAMILIES
 from steel_energy_mlops.monitoring import monitor_predictions
@@ -109,6 +110,23 @@ def main(arguments: Sequence[str] | None = None) -> int:
     forecast_init.add_argument("--model-seed", type=Path, required=True)
     forecast_init.add_argument("--model-name", default=DEFAULT_FORECAST_MODEL)
     forecast_init.add_argument("--expected-rows", type=int, default=5000)
+    reference = commands.add_parser("export-forecast-reference", help="Export training-only forecast monitoring inputs")
+    reference.add_argument("--source", type=Path, default=Path("data/raw/Steel_industry_data.csv"))
+    reference.add_argument("--data", type=Path, default=Path("data/processed"))
+    reference.add_argument("--workspace", type=Path, default=DEFAULT_WORKSPACE)
+    reference.add_argument("--model-name", default=DEFAULT_FORECAST_MODEL)
+    reference.add_argument("--output", type=Path, default=Path("artifacts/deployment/forecast-reference"))
+    for name in ("monitor-forecast", "watch-forecast-monitoring"):
+        command = commands.add_parser(name, help="Monitor logged forecast inputs and fallback routes")
+        command.add_argument("--reference", type=Path, default=Path("artifacts/deployment/forecast-reference"))
+        command.add_argument("--workspace", type=Path, default=DEFAULT_WORKSPACE)
+        command.add_argument("--model-name", default=DEFAULT_FORECAST_MODEL)
+        command.add_argument("--lookback-hours", type=int, default=168)
+        command.add_argument("--max-runs", type=int, default=100)
+        if name == "monitor-forecast":
+            command.add_argument("--if-changed", action="store_true")
+        else:
+            command.add_argument("--interval-seconds", type=int, default=60)
     args = parser.parse_args(arguments)
     try:
         if args.command == "prepare-data":
@@ -139,6 +157,14 @@ def main(arguments: Sequence[str] | None = None) -> int:
         elif args.command == "init-forecast-runtime":
             result = initialize_forecast_runtime(args.data, args.workspace, args.model_seed, args.model_name,
                                                  args.expected_rows)
+        elif args.command == "export-forecast-reference":
+            result = export_forecast_reference(args.source, args.data, args.workspace, args.output, args.model_name)
+        elif args.command == "monitor-forecast":
+            result = monitor_forecasts(args.reference, args.workspace, args.model_name, args.lookback_hours,
+                                       args.max_runs, args.if_changed)
+        elif args.command == "watch-forecast-monitoring":
+            result = watch_monitoring(args.reference, args.workspace, args.model_name, args.lookback_hours,
+                                      args.max_runs, args.interval_seconds, forecast=True)
         elif args.command == "init-runtime":
             result = initialize_runtime(args.prepared_data, args.data, args.workspace, args.model_seed,
                                         args.model_name, args.expected_rows)
@@ -149,6 +175,8 @@ def main(arguments: Sequence[str] | None = None) -> int:
                       "evaluate": "Validation diagnostics", "serve": "API startup",
                       "export-model": "Model export", "init-runtime": "Runtime initialization",
                       "export-forecast": "Forecast export", "init-forecast-runtime": "Forecast restoration",
+                      "export-forecast-reference": "Forecast reference export",
+                      "monitor-forecast": "Forecast monitoring", "watch-forecast-monitoring": "Forecast monitoring",
                       "monitor": "Prediction monitoring",
                       "watch-monitoring": "Automatic monitoring",
                       "audit-inputs": "Input audit"}

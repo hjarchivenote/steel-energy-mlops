@@ -86,24 +86,28 @@ def _current(client: MlflowClient, runs: list[Run]) -> tuple[pd.DataFrame, list[
     return frame, run_ids, raw_rows
 
 
-def _drift_report(current: pd.DataFrame, reference: pd.DataFrame, output: Path) -> dict[str, Any]:
+def _drift_report(
+    current: pd.DataFrame, reference: pd.DataFrame, output: Path,
+    columns: tuple[str, ...] = MONITORED_COLUMNS, categorical: tuple[str, ...] = ("is_weekend",),
+    methods: dict[str, str] | None = None,
+) -> dict[str, Any]:
     os.environ.setdefault("DO_NOT_TRACK", "1")
     from evidently import DataDefinition, Dataset, Report
     from evidently.metrics import ValueDrift
 
-    schema = DataDefinition(numerical_columns=[name for name in MONITORED_COLUMNS if name != "is_weekend"],
-                            categorical_columns=["is_weekend"])
+    schema = DataDefinition(numerical_columns=[name for name in columns if name not in categorical],
+                            categorical_columns=list(categorical))
     report = Report([
         ValueDrift(column=name, threshold=DRIFT_THRESHOLD,
-                   method="jensenshannon" if name == "is_weekend" else "wasserstein")
-        for name in MONITORED_COLUMNS
+                   method=(methods or {}).get(name, "jensenshannon" if name in categorical else "wasserstein"))
+        for name in columns
     ], include_tests=True)
     # Collapse CSV/circular-feature roundoff before binning nearly constant columns.
     # Only monitoring copies are rounded; serving values and stored source artifacts stay intact.
     snapshot = report.run(
-        Dataset.from_pandas(current.reindex(columns=pd.Index(MONITORED_COLUMNS)).round(REPORT_DECIMAL_PLACES),
+        Dataset.from_pandas(current.reindex(columns=pd.Index(columns)).round(REPORT_DECIMAL_PLACES),
                             data_definition=schema),
-        Dataset.from_pandas(reference.reindex(columns=pd.Index(MONITORED_COLUMNS)).round(REPORT_DECIMAL_PLACES),
+        Dataset.from_pandas(reference.reindex(columns=pd.Index(columns)).round(REPORT_DECIMAL_PLACES),
                             data_definition=schema),
     )
     snapshot.save_html(str(output))

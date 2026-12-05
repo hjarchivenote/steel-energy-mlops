@@ -18,6 +18,7 @@ from mlflow.sklearn import load_model
 from steel_energy_mlops.data import ElectricalReadings, EnergyRecord
 from steel_energy_mlops.features import calendar_features
 from steel_energy_mlops.forecast_inputs import AvailableObservation
+from steel_energy_mlops.forecast_monitoring import export_forecast_reference
 from steel_energy_mlops.forecast_prediction import predict_forecast
 from steel_energy_mlops.forecast_runtime import export_forecast_pair
 from steel_energy_mlops.runtime import export_champion
@@ -39,6 +40,8 @@ def test_compose_build_restore_predict_and_train(tmp_path, pytestconfig, monkeyp
     export_champion(workspace, seeds / "champion")
     pair = make_forecast_pair(tmp_path / "forecast", record_count=5000)
     export_forecast_pair(pair["workspace"], seeds / "forecast")
+    export_forecast_reference(tmp_path / "forecast/training_source.csv", pair["directory"],
+                              pair["workspace"], seeds / "forecast-reference")
     observation = {"timestamp": "2019-01-07T09:30:00", "available_at": "2019-01-07T09:45:00", "usage_kwh": 20.,
                    "lagging_reactive_kvarh": 2., "leading_reactive_kvarh": 1.,
                    "lagging_power_factor_percent": 80., "leading_power_factor_percent": 90.}
@@ -98,6 +101,13 @@ def test_compose_build_restore_predict_and_train(tmp_path, pytestconfig, monkeyp
         assert [p["method"] for p in forecast["predictions"]] == ["history_forecast", "calendar_fallback"]
         np.testing.assert_allclose([p["usage_kwh"] for p in forecast["predictions"]],
                                    [p["usage_kwh"] for p in forecast_expected], rtol=0, atol=1e-8)
+        forecast_stamps = [datetime(2019, 1, 7, 10) + timedelta(minutes=15 * i) for i in range(112)]
+        forecast_batch = {"timestamps": [s.isoformat() for s in forecast_stamps],
+                          "observations": [{**observation,
+                                            "timestamp": (s - timedelta(minutes=30)).isoformat(),
+                                            "available_at": (s - timedelta(minutes=15)).isoformat()}
+                                           for s in forecast_stamps]}
+        assert len(request(api + "/forecast", forecast_batch)[1]["predictions"]) == 112
         assert compose("exec", "-T", "api", "id", "-u").stdout.strip() == "10001"
         with urlopen(ui + "/health", timeout=20) as response:
             assert response.status == 200
@@ -121,6 +131,25 @@ def test_compose_build_restore_predict_and_train(tmp_path, pytestconfig, monkeyp
         report_url = ui + "/get-artifact?" + urlencode({"run_id": monitored["run_id"], "path": "drift_report.html"})
         with urlopen(report_url, timeout=20) as response:
             assert response.status == 200 and b"<html" in response.read().lower()
+        read_forecast = (
+            "import json; from pathlib import Path; "
+            "from steel_energy_mlops.forecast_dashboard import load_forecast_dashboard; "
+            "print(json.dumps(load_forecast_dashboard(Path('/runtime/mlflow')).summary))"
+        )
+        deadline = time.monotonic() + 120
+        forecast_monitor = None
+        while time.monotonic() < deadline:
+            forecast_monitor = json.loads(compose("exec", "-T", "api", "python", "-c", read_forecast).stdout)
+            if forecast_monitor is not None and forecast_monitor["unique_rows"] == 112:
+                break
+            time.sleep(2)
+        assert forecast_monitor is not None and forecast_monitor["unique_rows"] == 112
+        assert forecast_monitor["history_rows"] == 111 and forecast_monitor["fallback_rows"] == 1
+        assert forecast_monitor["performance_evaluated"] is False
+        for filename in ("forecast_mix.html", "history_inputs.html"):
+            report_url = ui + "/get-artifact?" + urlencode({"run_id": forecast_monitor["run_id"], "path": filename})
+            with urlopen(report_url, timeout=20) as response:
+                assert response.status == 200 and b"<html" in response.read().lower()
         dashboard_check = """
 import errno
 import os
@@ -132,6 +161,9 @@ assert not app.exception, app.exception
 assert not app.error, app.error
 assert app.metric[0].value == '100'
 assert len(app.get('iframe')) == 1
+app.selectbox[0].select('15-minute forecast').run(timeout=60)
+assert not app.exception and not app.error, (app.exception, app.error)
+assert app.metric[0].value == '112' and len(app.get('iframe')) == 2
 try:
     Path('/runtime/dashboard-write-probe').touch()
 except OSError as error:
@@ -157,7 +189,7 @@ else:
         )
         compose("exec", "-T", "api", "python", "-c", seed_orphan)
         shutil.rmtree(seeds / "forecast")  # A restored pair survives without its original mounted export.
-        compose("restart", "api", "monitor")
+        compose("restart", "api", "monitor", "monitor-forecast")
         compose("up", "-d", "--wait", "--wait-timeout", "180")
         api = "http://" + compose("port", "api", "8000").stdout.strip()
         forecast_again = request(api + "/forecast/ready")[1]
@@ -168,6 +200,10 @@ else:
         worker_state = json.loads(compose("exec", "-T", "monitor", "cat",
                                           "/runtime/mlflow/monitoring_service.json").stdout)
         assert worker_state["status"] == "skipped_unchanged" and worker_state["monitor_run_id"] == monitored["run_id"]
+        forecast_worker = json.loads(compose("exec", "-T", "monitor-forecast", "cat",
+                                             "/runtime/mlflow/forecast_monitoring_service.json").stdout)
+        assert forecast_worker["kind"] == "forecast" and forecast_worker["status"] == "skipped_unchanged"
+        assert forecast_worker["monitor_run_id"] == forecast_monitor["run_id"]
         status, retry = request(api + "/train", {"families": ["ridge"]})
         assert status == 202 and retry["job_id"] != job["job_id"]
         assert wait_for_job(retry)["result"]["promoted"] is False
