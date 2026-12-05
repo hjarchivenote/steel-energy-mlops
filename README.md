@@ -360,7 +360,9 @@ Each training operation records:
 
 Ridge uses a square-root target with a square inverse transformation; random forests aggregate non-negative mean or median leaf estimates; boosted trees use a Poisson loss. The workflow checks all outputs for finite, non-negative consumption values. No final test targets are loaded by training or candidate selection.
 
-**Current promotion policy: `calendar-reference-v2`**
+**Current new-training promotion policy: `calendar-reference-v3`**
+
+New calendar `/train` jobs use v3. The five MAE/RMSE rules below are inherited from v2; v3 additionally applies the incumbent P95, high-usage MAE and absolute-bias guards described above. Existing exported calendar champions retain their original v2 approval. Serving a restored v2 champion does not certify it under v3 or change the separate frozen history-pair policy.
 
 1. The learned candidate is still selected only by training CV MAE. Its validation MAE must be at least 1% lower than **each** constant mean, constant median, weekday/hour mean, and weekday/hour median reference. Its RMSE must not exceed any reference's RMSE. Both schedule references are fitted only on training observations with the same fixed backoff as diagnostics; none is selected or dropped based on validation performance.
 2. When a champion exists, it is reloaded and re-evaluated on exactly the same current validation observations. The candidate must additionally improve its MAE by at least 1%, with no RMSE degradation. Every reference and incumbent check is recorded, even if another check already rejects the candidate.
@@ -628,6 +630,8 @@ Screenshots in [`docs/screenshots/`](docs/screenshots/) were captured on 4 Decem
 The test-results image displays the saved checks that passed on 3 December 2026, including the Docker HTTP smoke test and both 95% coverage gates. The coverage HTML was rendered from the unchanged saved coverage data and the checksum-verified source in that demo ZIP; the report-generation date is not a new test-run date. Capturing the evidence did not rerun training or the final test assessment. [The evidence manifest](docs/screenshots/evidence.json) records image checksums, code/model identities and capture provenance; [the original quality-check log](docs/screenshots/pre-commit-results-94265ca.txt) supports the test screenshot.
 
 Monitoring replays historical requests and assesses input/prediction distributions, not current factory operation or forecast accuracy. Docker Desktop could not display CPU/memory statistics in that capture. A later check of that older demo found fresh monitoring heartbeats alongside health probes exceeding 15 seconds. This prompted the dependency-free health probes described above; the captured revision `94265ca` predates that fix. The historical screenshot records running processes, not five passed health checks of the corrected build. The one-shot initializer containers have exited normally. Airflow is optional and is not implemented.
+
+The later [GitHub Actions check of revision `119f352`](https://github.com/hjarchivenote/steel-energy-mlops/actions/runs/47550549601) passed the Compose build, readiness, prediction, automatic monitoring, training and restart smoke tests. The evidence manifest's unresolved-issue field records the older capture's state; it is not the outcome of that later check. Those automated checks use synthetic fixtures and do not provide a new factory-data accuracy result.
 
 ## Repository layout
 
