@@ -16,7 +16,7 @@ The model-performance results use UCI measurements. Synthetic observations are s
 | History forecast API (`/forecast`), on the host or in Compose | Host history version 1: validation MAE 6.7300 kWh; final-test MAE 6.5291 kWh, including its matched calendar fallback | A rolling 15-minute forecast under assumed arrivals; final MAE is 8.23% below persistence. Midnight fallback remains weak; see the final assessment |
 | Automated test and CI demonstrations | Generated observations and test-only models | Software behavior, integration, and coverage; not accuracy on factory measurements |
 
-The local `steel-energy-mlops-runtime-v7.zip` is a **9 November 2026 calendar-runtime snapshot**. It predates the monitoring worker, Streamlit dashboard, and history forecast API. The current repository and that archive demonstrate different implementation stages.
+The local `steel-energy-mlops-runtime-v7.zip` is a **9 November 2026 calendar-runtime snapshot**. It predates the monitoring worker, Streamlit dashboard, and history forecast API. The current repository and that historical archive demonstrate different implementation stages. A revision-bound runnable demo can now be built with the packaging command below.
 
 ## Project objective
 
@@ -472,11 +472,39 @@ STEEL_ENERGY_WORKSPACE=artifacts/mlflow streamlit run dashboard/app.py --browser
 
 `dashboard/app.py` is a thin entry point; result loading, validation, and presentation live in `src/steel_energy_mlops/dashboard.py`. `STEEL_ENERGY_MODEL_NAME` optionally selects the registered model name for this local view.
 
+### Revision-bound runnable demo package
+
+After restoring the data and the three verified exports described below, build a portable demo from a clean Git checkout:
+
+```bash
+python -m steel_energy_mlops.release_packaging
+```
+
+The command writes `artifacts/releases/steel-energy-mlops-demo-<revision>.zip` and its `.zip.sha256` sidecar, refusing to overwrite an existing release. The archive contains exactly one Git revision, the original 5,000-row cohort, its prepared train/validation/test files, original continuous context, the calendar champion, the frozen forecast pair, and its training-only monitoring reference. It includes the recorded final and supplementary assessment snapshots. The experimental midnight rule is **not deployed**. The builder checks source, model and data identities against the original final protocol before labeling the active forecast with its 6.5291 kWh final MAE.
+
+The archive excludes the local experiment databases, virtual environments, caches, Git internals and user environment files. A generated `.env` contains only the isolated demo project name, local ports and a five-second monitoring interval. Its project name is `steel-energy-demo-<revision>`, so its image, containers and runtime volume are separate from the development stack. The `release-manifest.json` records every file's checksum and the source commit. The `--verify` option accepts an archive path and checks its complete membership and hashes before extraction. No fitting, tuning or final-test scoring occurs during packaging.
+
+Extract the ZIP, open a terminal in its `steel-energy-mlops` folder, and start it:
+
+```bash
+docker compose up --build -d --wait
+```
+
+- Demo API and Swagger: [http://127.0.0.1:18010/docs](http://127.0.0.1:18010/docs)
+- Demo MLflow: [http://127.0.0.1:15011](http://127.0.0.1:15011)
+- Demo Streamlit: [http://127.0.0.1:18511](http://127.0.0.1:18511)
+
+Docker must be running; the first build needs internet access to obtain the pinned base image and Python packages. Fresh demo stores have their own model-version numbers while retaining source version/run identities. Compose copies only train/validation data into the service runtime, even though the archive also includes the reserved test file for explicit offline reproduction. Reports initially show insufficient data; logged prediction requests are needed before the workers create drift reports. Viewing or refreshing Streamlit reads saved reports.
+
+Stop this extracted demo from the same directory with `docker compose down`; its runtime volume remains available for a later restart. Rebuilding an archive requires the Git checkout, while starting an extracted demo requires neither Git nor the original local MLflow database. The source-checkout Compose ports below remain 18000/15001/18501.
+
+This is an executable demo/reproduction bundle, **not the final Moodle submission ZIP**. The Moodle upload separately requires the preprocessed dataset and one-page PDF with repository/screenshot locations. Required screenshots, the main-branch review and the minimum 50 meaningful commits remain separate completion checks.
+
 ### Docker Compose runtime
 
 The instructions below target the **current Git checkout**. Restore the prepared data in `data/processed` and provide the calendar champion, forecast-pair, and forecast-reference exports before startup. The API, MLflow UI, both monitoring workers, and Streamlit dashboard share one application image and a named runtime volume; the dashboard mounts that volume read-only.
 
-The local archive `artifacts/releases/steel-energy-mlops-runtime-v7.zip` packages the calendar model exported from host version 7 and the source as of 9 November 2026. Its Compose configuration has no monitoring worker or Streamlit dashboard, and its source has no history forecast API. It is a historical calendar demo, not the current application package or the source of the 6.7300 kWh forecast result. The archive has not been regenerated for the current checkpoint.
+The local archive `artifacts/releases/steel-energy-mlops-runtime-v7.zip` packages the calendar model exported from host version 7 and the source as of 9 November 2026. Its Compose configuration has no monitoring worker or Streamlit dashboard, and its source has no history forecast API. It is a historical calendar demo, not the current application package or the source of the 6.7300 kWh forecast result. That historical file is retained; new runnable demos use a separate revision-specific filename.
 
 The initial build needs access to the Python base image and dependency packages. The initializer checks the prepared data and model checksums and restores the approved model into a fresh registry. Git tracks metadata and code; the data/model files and shared DVC/model artifact storage must be supplied separately. The final test partition and local experiment history remain in the development workspace.
 
