@@ -6,14 +6,14 @@ This project uses measurements from a South Korean steel manufacturing facility 
 
 The repository supports an MLOps semester project at Óbuda University and will also serve as a portfolio project. The coursework uses a fixed 5,000-record target sample. A separate offline forecast experiment supplements it with earlier measurements from the original continuous source; it does not expand the target cohort or change its partitions.
 
-> **Status: Docker Compose serves and monitors both calendar and history forecasts.** Data preparation, model comparison, MLflow tracking and registry, validation-based promotion, asynchronous training jobs, logged predictions, persistent model restoration, and version-scoped Evidently reports displayed in Streamlit are implemented locally. Reported model errors below are validation results; final test evaluation remains reserved.
+> **Status: Docker Compose serves and monitors both calendar and history forecasts.** Data preparation, model comparison, MLflow tracking and registry, validation-based promotion, asynchronous training jobs, logged predictions, persistent model restoration, and version-scoped Evidently reports displayed in Streamlit are implemented locally. Validation and final-test errors are labeled separately below. The frozen history pair has completed its reserved 750-target final assessment; submission packaging remains incomplete.
 
 The model-performance results use UCI measurements. Synthetic observations are software-test fixtures; historical arrival times are simulated for the forecast experiment.
 
 | Component | Evidence and model identity | What the result supports |
 |---|---|---|
 | Calendar API (`/predict`), on the host or in Compose | Host calendar version 7: validation MAE 9.9233 kWh; recorded Docker retraining run, container version 3: 9.9241 kWh | Calendar-only estimates and calendar monitoring; a fresh restoration has its own version number and retains its exported model's provenance |
-| History forecast API (`/forecast`), on the host or in Compose | Host history version 1: fixed-validation MAE 6.7300 kWh, with its matched calendar fallback | A 15-minute forecast under the stated arrival assumptions; Compose restores the saved pair and monitors its inputs, predictions, and fallback mix |
+| History forecast API (`/forecast`), on the host or in Compose | Host history version 1: validation MAE 6.7300 kWh; final-test MAE 6.5291 kWh, including its matched calendar fallback | A rolling 15-minute forecast under assumed arrivals; final MAE is 8.23% below persistence. Midnight fallback remains weak; see the final assessment |
 | Automated test and CI demonstrations | Generated observations and test-only models | Software behavior, integration, and coverage; not accuracy on factory measurements |
 
 The local `steel-energy-mlops-runtime-v7.zip` is a **9 November 2026 calendar-runtime snapshot**. It predates the monitoring worker, Streamlit dashboard, and history forecast API. The current repository and that archive demonstrate different implementation stages.
@@ -113,7 +113,7 @@ Machine-readable [selection](experiments/history_15min/selection.json) and [vali
 python -m experiments.history_15min.replay_validation
 ```
 
-The replay verifies original, training and validation hashes, logs to a separate local store, and never opens the final test CSV or registers a model. Tests use synthetic data to check availability, midnight fallback, future-value isolation, target integrity and rejection of unavailable labels. The Docker stack serves and monitors both prediction contracts; the history forecast API is described below. The final test remains unscored.
+The replay verifies original, training and validation hashes, logs to a separate local store, and never opens the final test CSV or registers a model. Tests use synthetic data to check availability, midnight fallback, future-value isolation, target integrity and rejection of unavailable labels. The Docker stack serves and monitors both prediction contracts; the history forecast API is described below. The separate final assessment is recorded below; this operation does not score it.
 
 ### Shared history input routing
 
@@ -178,7 +178,33 @@ For local verification against the original frozen predictions:
 python -m experiments.history_15min.verify_service --url http://127.0.0.1:18001
 ```
 
-The live HTTP check reproduced **all 750 original validation predictions with maximum absolute difference 0.0 kWh**, using 741 history predictions and nine midnight fallbacks. A checked prediction was also reproduced exactly after restarting the server, without refitting. This verifies saved-model serving parity and does not constitute a new independent accuracy estimate. Publication run `6851b0eb09fd465c82c76c6a46866de9` serves history version 1; the calendar champion remains unchanged. The final test partition is still reserved.
+The live HTTP check reproduced **all 750 original validation predictions with maximum absolute difference 0.0 kWh**, using 741 history predictions and nine midnight fallbacks. A checked prediction was also reproduced exactly after restarting the server, without refitting. This verifies saved-model serving parity and does not constitute a new independent accuracy estimate. Publication run `6851b0eb09fd465c82c76c6a46866de9` serves history version 1; the calendar champion remains unchanged. The separate fixed-weight final assessment is recorded below.
+
+### Reserved final assessment of the frozen forecast pair
+
+On 2 December 2026, the saved host history version 1 and its paired calendar forest were evaluated on the reserved **750 targets from 10 November to 31 December 2018**. Weights, code hashes, source/cohort identities, the 54.22 kWh training-only high-usage cutoff, comparison rules, and diagnostic slices were written to the [final protocol](experiments/history_15min/final_protocol.json) before opening the final target CSV. The model seed checksum is `fac82dc6d118357724086ac4bde1be3feb5ce88bd6ec88e4e36d381d56a9f636`. No fitting, tuning, registry change, or threshold adjustment occurred.
+
+| Fixed method | Final MAE (kWh) | RMSE (kWh) | P95 absolute error (kWh) | High-usage MAE (kWh) | High-usage signed bias (kWh) |
+|---|---:|---:|---:|---:|---:|
+| Matched calendar forest | 12.5364 | 21.1386 | 56.6470 | 17.9720 | -10.6368 |
+| Latest available usage persistence | 7.1145 | 16.0738 | 37.8935 | 15.4784 | -5.4693 |
+| Frozen history pair, including fallbacks | **6.5291** | **11.7883** | **26.9077** | **12.8311** | **+1.7888** |
+
+All ten predeclared reference checks pass: MAE is **8.23% lower than persistence** and **47.92% lower than the matched calendar forest**, with no increase in RMSE, P95 or high-usage MAE and at least 10% lower absolute high-usage bias than either control. The high-usage band contains 166 targets. These comparisons concern the same final cohort; the earlier 6.7300 validation MAE and current 6.5291 final MAE describe different partitions and do not demonstrate an intervening model improvement.
+
+The prespecified slices expose a material limitation. The history model handles 739 targets with MAE **6.3107 kWh**. The 11 midnight targets use the common calendar fallback, whose MAE is **21.1976 kWh**; all three methods share that fallback. No midnight target exceeds the high-usage cutoff, so high-usage performance is unavailable for that slice. Midnight timestamps already have an ambiguous source-ordering convention and are outside the short-horizon history contract. The observed fallback error is reported without attributing its cause or claiming accurate midnight forecasts. There were no missing/stale-history fallback targets in this replay, so their real-data accuracy is not established by this assessment. First/second-half history-pair MAEs are 6.5963/6.4618 kWh, versus persistence 7.6317/6.5973 kWh; the margin varies across time.
+
+This is a **rolling observed-history assessment with fixed training-only weights**. Measurements from earlier validation/test times may become historical features only when their assumed arrival precedes the forecast origin. The current target and later measurements cannot enter that target's inputs. The result supports this conditional 15-minute contract, rather than a multiweek forecast without new measurements. Arrival delay remains assumed, and the result establishes neither statistical significance nor energy savings.
+
+The [machine-readable final result](experiments/history_15min/final_assessment.json) records MLflow run `e880e52319384fa891e4ed72385383c4` in the local `artifacts/final-evaluation/mlflow` store. It includes every reference check and prespecified slice. The run also saves all 750 predictions, actual values, routing decisions, source timestamps, and arrival times. Its protocol SHA-256 is `5c12ea32b95bc2c51daaa9487647b66db794fa754aa0abf72225503f24323b37`. The original serving publication and validation policy are retained; this assessment does not create a new model approval or deployment.
+
+```bash
+# A fresh reproduction freezes the same identities before opening final targets.
+python -m experiments.history_15min.evaluate_final freeze --protocol artifacts/final-reproduction/protocol.json
+python -m experiments.history_15min.evaluate_final evaluate --protocol artifacts/final-reproduction/protocol.json --output artifacts/final-reproduction
+```
+
+Existing protocols refuse overwrites; completed outputs are reused after integrity checks without reopening the final labels. Incomplete attempts cannot silently start a second assessment. Reproductions of these fixed decisions are not new independent evaluations. The final cohort is now assessed and must not be used to adjust this model or its criteria; a future model change needs a separate development and evaluation plan.
 
 ## Historical calendar comparisons and practical meaning
 
@@ -236,7 +262,7 @@ There is an observed error trade-off. The validation 95th-percentile absolute er
 
 The training-only screen, all eight forest trials, selected parameters, promotion comparisons, source snapshots, data hashes, and validation predictions are recorded in MLflow. The screen run is linked from the accepted training run. A prior median-schedule residual-correction experiment was rejected at training CV (13.38 versus the forest control's 11.45 kWh); it never progressed to fixed-validation scoring or a registry change.
 
-These are validation improvements following earlier validation diagnostics, rather than a new untouched estimate or a statistical significance claim. The final test partition remains reserved. Calendar-only estimates still cannot explain unplanned operating changes or establish actual energy savings.
+These are validation improvements following earlier validation diagnostics, rather than a new untouched estimate or a statistical significance claim. These calendar diagnostics did not use final targets. Calendar-only estimates still cannot explain unplanned operating changes or establish actual energy savings.
 
 ### Prospective protection for large and high-usage errors
 
@@ -285,7 +311,7 @@ The original constant-baseline policy was fixed before the first real experiment
 
 Under version 2, the observed schedule-median MAE of 10.3739 kWh requires candidate MAE of at most **10.270161 kWh**, together with all other checks. The original squared-error forest's 10.5807 kWh therefore does not qualify for a new promotion; the MAE-aligned forest's 9.9233 kWh clears this limit and all remaining checks. A first candidate may also be registered without receiving a `champion` alias; subsequent training can retry normally, and prediction reports that no validated champion is available.
 
-The 1% threshold is an operational gate, not a statistical significance claim or a guarantee of future performance. Repeated experimentation must not turn the fixed validation partition into an unlimited tuning set. The untouched final test partition is reserved for the eventual final assessment.
+The 1% threshold is an operational gate, not a statistical significance claim or a guarantee of future performance. Repeated experimentation must not turn the fixed validation partition into an unlimited tuning set. The reserved final partition has now been assessed once by the separate frozen history workflow below; it must not become a tuning set.
 
 For example, requesting a Ridge-only candidate after the random forest has become champion exercises the rejection path:
 
@@ -406,7 +432,7 @@ Each scope requires at least 100 distinct current targets and 100 reference rows
 
 The `steel-energy-forecast-monitoring` experiment stores `monitoring_summary.json`, `reference_manifest.json`, and `current_forecasts.csv`. Eligible scopes also save their Evidently JSON and HTML reports (`forecast_mix.html`, `history_inputs.html`). The Compose `monitor-forecast` service uses the same refresh, retry, and shutdown policy as the calendar worker, with a separate `forecast_monitoring.lock` and `forecast_monitoring_service.json`. It reads the portable reference from `/seed/forecast-reference`; it needs no original source file or validation/test CSVs. For a manual refresh in the default stack, use `docker compose exec -T monitor-forecast steel-energy monitor-forecast --reference /seed/forecast-reference --workspace /runtime/mlflow` with the default stack.
 
-Historical arrival times remain assumed, and available requests are offline replays rather than a live factory feed. Observed target consumption is unavailable to this monitor: it assesses neither accuracy nor energy savings and never trains or promotes a model. The final test remains unscored.
+Historical arrival times remain assumed, and available requests are offline replays rather than a live factory feed. Observed target consumption is unavailable to this monitor: it assesses neither accuracy nor energy savings and never trains or promotes a model. The separate final assessment is recorded below; this operation does not score it.
 
 ### Monitoring dashboard
 
@@ -571,7 +597,7 @@ The tests cover invalid data, chronological isolation, feature leakage, reproduc
 |---|---|---|
 | Data | Source attribution, fixed sample, validation, DVC preparation and provenance | Implemented; shared storage pending |
 | Feature/evaluation preparation | Calendar-only predictors and chronological train/validation/test split | Implemented |
-| Modeling | Train-only CV, constant and schedule-aware comparisons, validation error slices | Implemented; final test evaluation reserved |
+| Modeling | Train-only CV, references, validation diagnostics, fixed-weight chronological final assessment | Final 750-target MAE 6.5291 kWh; all frozen reference checks pass; midnight fallback remains limited |
 | Experiment tracking | MLflow Projects, artifacts, reloadable models, registry | Implemented locally |
 | Model management | Candidate comparison and promotion safeguards | Implemented locally |
 | Serving | Version-pinned prediction, isolated training jobs, status queries, request records | Training and prediction APIs implemented locally |
