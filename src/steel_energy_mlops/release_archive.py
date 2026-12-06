@@ -85,3 +85,9 @@ def _verify_package(path: Path) -> dict[str, Any]:
                     or len(content) != record["bytes"]):
                 raise DataValidationError("A demo file differs from its recorded checksum or type.")
     return manifest
+
+
+# Shared interfaces; retain the existing internal names for compatibility.
+validate_release_manifest = _manifest
+is_safe_archive_path = _safe
+sha256_bytes = _sha

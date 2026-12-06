@@ -44,10 +44,12 @@ def release_fixture(tmp_path_factory):
     root.mkdir()
     with zipfile.ZipFile(io.BytesIO(git(ROOT, "archive", "--format=zip", "HEAD"))) as archive:
         archive.extractall(root)
-    source = root / "src/steel_energy_mlops/release_packaging.py"
-    source.write_bytes(Path(release.__file__).read_bytes())
-    archive_module = "src/steel_energy_mlops/release_archive.py"
-    (root / archive_module).write_bytes((ROOT / archive_module).read_bytes())
+    shutil.copytree(ROOT / "src", root / "src", dirs_exist_ok=True,
+                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    assessed = ROOT / "experiments/history_15min"
+    shutil.copytree(assessed / "frozen_source", root / "experiments/history_15min/frozen_source", dirs_exist_ok=True)
+    shutil.copyfile(assessed / "runtime_source_compatibility.json",
+                    root / "experiments/history_15min/runtime_source_compatibility.json")
     shutil.copytree(pair["directory"], root / "data/processed")
     for path in ("data/raw/Steel_industry_data.csv", "data/coursework/Steel_industry_data_5000.csv"):
         shutil.copyfile(temporary / "models/training_source.csv", root / path)

@@ -5,7 +5,11 @@ from pathlib import Path
 from typing import Any
 
 from steel_energy_mlops.data import DataValidationError
-from steel_energy_mlops.release_archive import _manifest, _safe, _sha
+from steel_energy_mlops.release_archive import (
+    validate_release_manifest as _manifest,
+    is_safe_archive_path as _safe,
+    sha256_bytes as _sha,
+)
 
 PORTS = ("STEEL_ENERGY_API_PORT", "STEEL_ENERGY_MLFLOW_PORT", "STEEL_ENERGY_DASHBOARD_PORT")
 

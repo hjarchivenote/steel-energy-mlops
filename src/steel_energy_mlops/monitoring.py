@@ -242,3 +242,8 @@ def _monitor_locked(
         mlflow.log_dict(summary, "monitoring_summary.json")
         mlflow.log_text(current.to_csv(index=False), "current_predictions.csv")
     return summary
+
+
+# Shared interfaces; retain the existing internal names for compatibility.
+build_drift_report = _drift_report
+monitor_refresh_decision = _refresh_decision

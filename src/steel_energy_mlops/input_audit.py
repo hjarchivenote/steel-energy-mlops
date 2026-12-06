@@ -11,11 +11,18 @@ from typing import Any
 import mlflow
 import numpy as np
 
-from steel_energy_mlops.data import SOURCE_COLUMNS, DataValidationError, EnergyRecord, _parse_record
+from steel_energy_mlops.data import (
+    SOURCE_COLUMNS,
+    DataValidationError,
+    EnergyRecord,
+    parse_energy_record as _parse_record,
+)
 from steel_energy_mlops.forecast_inputs import AvailableObservation, FORECAST_FEATURE_CONTRACT, FORECAST_FEATURE_NAMES
 from steel_energy_mlops.forecast_inputs import build_forecast_inputs
 from steel_energy_mlops.tracking import DEFAULT_WORKSPACE, open_store
-from steel_energy_mlops.training import _git_provenance
+from steel_energy_mlops.training import (
+    git_provenance as _git_provenance,
+)
 from steel_energy_mlops.training_data import Partition, load_training_partition
 
 DATASET_SOURCE = "https://archive.ics.uci.edu/dataset/851/steel+industry+energy+consumption"

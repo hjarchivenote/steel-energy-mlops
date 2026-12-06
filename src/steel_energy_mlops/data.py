@@ -146,3 +146,7 @@ def split_chronologically(
     if min(train_end, validation_end - train_end, len(ordered) - validation_end) < 1:
         raise DataValidationError("Each chronological partition must contain at least one record.")
     return DataSplit(ordered[:train_end], ordered[train_end:validation_end], ordered[validation_end:])
+
+
+# Shared interfaces; retain the existing internal names for compatibility.
+parse_energy_record = _parse_record

@@ -6,7 +6,7 @@ import re
 from datetime import datetime
 from importlib.metadata import version as package_version
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 from filelock import FileLock, Timeout
 import mlflow
@@ -26,19 +26,50 @@ from steel_energy_mlops.model_io import load_checked_model
 from steel_energy_mlops.tracking import DEFAULT_MODEL, DEFAULT_WORKSPACE, champion_version, open_store
 from steel_energy_mlops.tracking import store_client, validate_model_name
 
+if TYPE_CHECKING:
+    from mlflow import MlflowClient
+    from typing import Protocol, TypedDict
+
+    class _HistoryParameters(TypedDict):
+        loss: str
+        max_iter: int
+        max_leaf_nodes: int
+        l2_regularization: float
+        early_stopping: bool
+        random_state: int
+
+    class _CalendarParameters(TypedDict):
+        n_estimators: int
+        criterion: str
+        max_depth: int
+        min_samples_leaf: int
+        random_state: int
+        n_jobs: int
+
+    class _HistoryFactory(Protocol):
+        # scikit-learn accepts bool here; its unannotated default "auto" is inferred as str.
+        def __call__(
+            self, *, loss: str, max_iter: int, max_leaf_nodes: int, l2_regularization: float,
+            early_stopping: bool, random_state: int,
+        ) -> HistGradientBoostingRegressor: ...
+
 DEFAULT_FORECAST_MODEL = "steel-energy-history-15min"
 FORECAST_PUBLICATION_POLICY = "history-frozen-validation-v1"
-FROZEN_HISTORY_PARAMETERS = {"loss": "squared_error", "max_iter": 200, "max_leaf_nodes": 15,
-                             "l2_regularization": 1., "early_stopping": False, "random_state": 42}
-FROZEN_CALENDAR_PARAMETERS = {"n_estimators": 100, "criterion": "absolute_error", "max_depth": 6,
-                              "min_samples_leaf": 2, "random_state": 42, "n_jobs": 1}
+FROZEN_HISTORY_PARAMETERS: "_HistoryParameters" = {
+    "loss": "squared_error", "max_iter": 200, "max_leaf_nodes": 15,
+    "l2_regularization": 1., "early_stopping": False, "random_state": 42,
+}
+FROZEN_CALENDAR_PARAMETERS: "_CalendarParameters" = {
+    "n_estimators": 100, "criterion": "absolute_error", "max_depth": 6,
+    "min_samples_leaf": 2, "random_state": 42, "n_jobs": 1,
+}
 
 
 def _digest(value: Any) -> str:
     return hashlib.sha256(json.dumps(value, sort_keys=True, allow_nan=False).encode()).hexdigest()
 
 
-def _require_evidence(evidence: dict[str, Any]) -> None:
+def _require_evidence(evidence: object) -> None:
     if not isinstance(evidence, dict):
         raise DataValidationError("Frozen validation evidence must be a JSON object.")
     plan = evidence.get("plan", {})
@@ -123,8 +154,10 @@ def publish_forecast_pair(
     _cutoff(training_cutoff)
     _require_model(history, len(FORECAST_FEATURE_NAMES))
     _require_model(calendar, len(FEATURE_NAMES))
-    for pipeline, expected in ((history, HistGradientBoostingRegressor(**FROZEN_HISTORY_PARAMETERS)),
-                               (calendar, RandomForestRegressor(**FROZEN_CALENDAR_PARAMETERS))):
+    for pipeline, expected in (
+        (history, cast("_HistoryFactory", HistGradientBoostingRegressor)(**FROZEN_HISTORY_PARAMETERS)),
+        (calendar, RandomForestRegressor(**FROZEN_CALENDAR_PARAMETERS)),
+    ):
         if (list(pipeline.named_steps) != ["model"]
                 or not isinstance(pipeline["model"], type(expected))
                 or pipeline["model"].get_params() != expected.get_params()):
@@ -141,8 +174,10 @@ def publish_forecast_pair(
         raise DataValidationError("Another publication or training job holds the workspace lock.") from exc
 
 
-def _publish_pair(history, calendar, example, evidence, workspace, model_name, training_cutoff,
-                  restored_from=None) -> dict[str, Any]:
+def _publish_pair(
+    history: Pipeline, calendar: Pipeline, example: NDArray[np.float64], evidence: dict[str, Any],
+    workspace: Path, model_name: str, training_cutoff: str, restored_from: dict[str, str] | None = None,
+) -> dict[str, Any]:
     client, experiment = open_store(workspace, "steel-energy-forecast-publication")
     if champion_version(client, model_name) is not None:
         raise DataValidationError("This forecast model already has a champion; new validation is required.")
@@ -223,7 +258,7 @@ def require_forecast_bundle(manifest: Any, evidence: Any, tags: dict[str, str]) 
     return models
 
 
-def _pinned_forecast_pair(client, model_name: str):
+def _pinned_forecast_pair(client: "MlflowClient", model_name: str) -> tuple[dict[str, str], dict[str, Any]]:
     """Verify one pinned publication without deserializing estimators."""
     validate_model_name(model_name)
     version = champion_version(client, model_name)
@@ -252,13 +287,19 @@ def _pinned_forecast_pair(client, model_name: str):
     return models, metadata
 
 
-def forecast_metadata(client, model_name: str = DEFAULT_FORECAST_MODEL) -> dict[str, Any]:
+def forecast_metadata(client: "MlflowClient", model_name: str = DEFAULT_FORECAST_MODEL) -> dict[str, Any]:
     return _pinned_forecast_pair(client, model_name)[1]
 
 
-def load_forecast_pair(workspace: Path, model_name: str = DEFAULT_FORECAST_MODEL):
+def load_forecast_pair(
+    workspace: Path, model_name: str = DEFAULT_FORECAST_MODEL,
+) -> tuple[Pipeline, Pipeline, dict[str, Any]]:
     """Pin and validate the publication, then load both fitted estimators."""
     models, metadata = _pinned_forecast_pair(store_client(workspace), model_name)
     history = _require_model(load_checked_model(load_model, models["history"]), len(FORECAST_FEATURE_NAMES))
     calendar = _require_model(load_checked_model(load_model, models["calendar"]), len(FEATURE_NAMES))
     return history, calendar, metadata
+
+
+# Shared interfaces; retain the existing internal names for compatibility.
+forecast_digest = _digest

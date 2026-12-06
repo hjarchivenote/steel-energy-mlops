@@ -161,7 +161,7 @@ class TrainingJobs:
                     for name in ("manifest.json", "train.csv", "validation.csv"):
                         shutil.copyfile(self.directory / name, snapshot / name)
                     data = load_training_data(snapshot)
-                record = {
+                record: dict[str, Any] = {
                     "job_id": job_id, "training_request_id": request_id, "model_name": self.model_name,
                     "status": "running", "created_at": _now(), "parameters": parameters,
                     "train_sha256": data.train.sha256, "validation_sha256": data.validation.sha256,
@@ -197,7 +197,7 @@ class TrainingJobs:
                     lease.release(force=True)
                 raise
 
-    def _monitor(self, process: subprocess.Popen, job_id: str, lease: Any) -> None:
+    def _monitor(self, process: subprocess.Popen[bytes], job_id: str, lease: Any) -> None:
         try:
             code = process.wait()
             # The worker has exited; release admission before publishing its terminal status.
