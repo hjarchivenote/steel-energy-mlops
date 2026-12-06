@@ -6,7 +6,7 @@ This project uses measurements from a South Korean steel manufacturing facility 
 
 The repository supports an MLOps semester project at Óbuda University and will also serve as a portfolio project. The coursework uses a fixed 5,000-record target sample. A separate offline forecast experiment supplements it with earlier measurements from the original continuous source; it does not expand the target cohort or change its partitions.
 
-> **Status: Docker Compose serves and monitors both calendar and history forecasts.** Data preparation, model comparison, MLflow tracking and registry, validation-based promotion, asynchronous training jobs, logged predictions, persistent model restoration, and version-scoped Evidently reports displayed in Streamlit are implemented locally. Validation and final-test errors are labeled separately below. The frozen history pair has completed its reserved 750-target final assessment; submission packaging remains incomplete.
+> **Status: Docker Compose serves and monitors both calendar and history forecasts.** Data preparation, model comparison, MLflow tracking and registry, validation-based promotion, asynchronous training jobs, logged predictions, persistent model restoration, and version-scoped Evidently reports displayed in Streamlit are implemented locally. Validation and final-test errors are labeled separately below. The frozen history pair has completed its reserved 750-target final assessment. The final Moodle package is prepared separately under `submission/final/`; uploading it to Moodle remains a separate step.
 
 The model-performance results use UCI measurements. Synthetic observations are software-test fixtures; historical arrival times are simulated for the forecast experiment.
 
@@ -551,7 +551,7 @@ Docker must be running; the first build needs internet access to obtain the pinn
 
 Stop this extracted demo from the same directory with `docker compose down`; its runtime volume remains available for a later restart. Rebuilding an archive requires the Git checkout, while starting an extracted demo requires neither Git nor the original local MLflow database. The source-checkout Compose ports below remain 18000/15001/18501.
 
-This is an executable demo/reproduction bundle, **not the final Moodle submission ZIP**. The Moodle upload separately requires the preprocessed dataset and one-page PDF with repository/screenshot locations. The repository contains execution screenshots under `docs/screenshots/`; submission packaging and Git history must still be checked separately against the coursework requirements.
+This is an executable demo/reproduction bundle, **not the final Moodle submission ZIP**. The final Moodle file is kept locally at `submission/final/H4V129.zip`. It contains the one-page project summary, the 5,000-row `data/preprocessed_dataset.csv`, the unchanged calendar partitions and provenance manifests, and the original source/sample files. The combined CSV includes calendar and causal history inputs. Its split, route and source timestamps are audit metadata; `Usage_kWh` is the target, not a predictor. History sensor and age fields are empty on calendar-fallback rows. The original continuous records supply past context only. Execution screenshots are in `docs/screenshots/`. The public runnable release and the local Moodle archive serve these separate purposes.
 
 ### Docker Compose runtime
 
