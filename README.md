@@ -16,22 +16,34 @@ The model-performance results use UCI measurements. Synthetic observations are s
 | History forecast API (`/forecast`), on the host or in Compose | Host history version 1: validation MAE 6.7300 kWh; final-test MAE 6.5291 kWh, including its matched calendar fallback | A rolling 15-minute forecast under assumed arrivals; final MAE is 8.23% below persistence. Midnight fallback remains weak; see the final assessment |
 | Automated test and CI demonstrations | Generated observations and test-only models | Software behavior, integration, and coverage; not accuracy on factory measurements |
 
-The local `steel-energy-mlops-runtime-v7.zip` is a **9 November 2026 calendar-runtime snapshot**. It predates the monitoring worker, Streamlit dashboard, and history forecast API. The current repository and that historical archive demonstrate different implementation stages. A revision-bound runnable demo can now be built with the packaging command below.
+The local `steel-energy-mlops-runtime-v7.zip` is a **9 November 2026 calendar-runtime snapshot**. It predates the monitoring worker, Streamlit dashboard, and history forecast API. The current repository and that historical archive demonstrate different implementation stages. The verified runnable release is linked below.
 
 ## Run the verified demo
 
-The source checkout alone does not include the ignored model exports or dataset bytes. Obtain the revision-bound demo ZIP and its SHA256 from the maintainer, or build it from the restored local assets above. Do not substitute the older calendar-only runtime archive. The SHA256 should come from a trusted publication; the manifest inside an archive is not an independent trust source.
+Download the [v1.0.0 runnable demo](https://github.com/hjarchivenote/steel-energy-mlops/releases/tag/v1.0.0): [demo ZIP](https://github.com/hjarchivenote/steel-energy-mlops/releases/download/v1.0.0/steel-energy-mlops-demo-7b4253a.zip) and [SHA256 companion](https://github.com/hjarchivenote/steel-energy-mlops/releases/download/v1.0.0/steel-energy-mlops-demo-7b4253a.zip.sha256). It contains the dataset, prepared partitions and fitted exports needed to run both prediction services and monitoring. Its source is the tested revision `7b4253aabef53dd52a0a64455e2100f2aaca147c`, pinned by the release tag. The downloaded release passed checksum and complete-file verification and installation without GitHub sign-in.
 
-Python 3.12+ can verify and install a supplied demo without installing MLflow, scikit-learn, Evidently, or the development environment. From a current source checkout, replace the example archive, digest and destination with the supplied values:
+Use the attached demo ZIP. The source checkout and GitHub's automatic **Source code** archives omit dataset bytes and fitted exports. The older calendar-only runtime ZIP is a historical snapshot. This runnable release is separate from the final Moodle submission archive.
 
-```bash
-python demo.py verify /path/to/demo.zip --sha256 <published-sha256>
-python demo.py install --archive /path/to/demo.zip --sha256 <published-sha256> --destination /path/to/new-demo
+Published ZIP SHA256:
+
+```text
+a78d0a7e83883278e27c720dff3d55f51a734a8131a8f5bf1b9bfeeb48582734
 ```
 
-An exact `.zip.sha256` sidecar can replace `--sha256` with `--checksum-file /path/to/demo.zip.sha256`. Obtain both files from a trusted source.
+For direct startup, extract the demo ZIP, open a terminal in its `steel-energy-mlops` directory and run `docker compose up --build -d --wait`. Docker must be running; the first build needs internet access. Local endpoints are [API / Swagger](http://127.0.0.1:18010/docs), [MLflow](http://127.0.0.1:15011) and [Streamlit](http://127.0.0.1:18511). Run the replay and monitoring commands below to populate the dashboard.
 
-Alternatively, `install --url <https-archive-url>` accepts a published HTTPS asset with the same mandatory `--sha256`. Downloads have time/size limits, HTTPS-only redirects and at most three transport attempts. A mismatching digest is never retried or accepted. Installation validates every archived file, uses a temporary staging directory and refuses to replace an existing destination. It leaves an `installation.json` receipt containing the source commit and archive digest.
+Python 3.12+ can also download, verify and install the demo without installing MLflow, scikit-learn, Evidently, or the development environment. From a current source checkout, choose a new destination directory:
+
+```bash
+python demo.py install \
+  --url https://github.com/hjarchivenote/steel-energy-mlops/releases/download/v1.0.0/steel-energy-mlops-demo-7b4253a.zip \
+  --sha256 a78d0a7e83883278e27c720dff3d55f51a734a8131a8f5bf1b9bfeeb48582734 \
+  --destination ../steel-energy-demo-v1.0.0
+```
+
+For an already downloaded file, use `verify /path/to/steel-energy-mlops-demo-7b4253a.zip` or `install --archive /path/to/steel-energy-mlops-demo-7b4253a.zip` with the same digest; installation also requires `--destination`. The exact `.zip.sha256` companion can replace `--sha256` with `--checksum-file /path/to/steel-energy-mlops-demo-7b4253a.zip.sha256`. Obtain both files from the trusted release. The manifest inside an archive is not an independent trust source.
+
+Downloads have time/size limits, HTTPS-only redirects and at most three transport attempts. A mismatching digest is never retried or accepted. Installation validates every archived file, uses a temporary staging directory and refuses to replace an existing destination. It leaves an `installation.json` receipt containing the source commit and archive digest.
 
 From the installed directory, the same dependency-free launcher diagnoses configuration, starts the isolated stack and checks the restored forecast identity:
 
