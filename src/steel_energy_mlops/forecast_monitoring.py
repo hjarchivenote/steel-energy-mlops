@@ -1,5 +1,6 @@
 """Monitor logged forecast inputs and fallback routes against a portable training-only reference."""
 
+from collections.abc import Iterable, Sequence
 from datetime import datetime, timedelta, timezone
 import hashlib
 from importlib.metadata import version as package_version
@@ -7,10 +8,12 @@ import json
 from pathlib import Path
 import re
 from tempfile import TemporaryDirectory
-from typing import Any
+from typing import Any, TypedDict, cast
 
 from filelock import FileLock, Timeout
 import mlflow
+from mlflow import MlflowClient
+from mlflow.entities import Run
 import numpy as np
 import pandas as pd
 from threadpoolctl import threadpool_limits
@@ -20,9 +23,13 @@ from steel_energy_mlops.features import FEATURE_NAMES, calendar_features
 from steel_energy_mlops.forecast_context import context_observations
 from steel_energy_mlops.forecast_inputs import AvailableObservation, FORECAST_FEATURE_NAMES
 from steel_energy_mlops.forecast_models import DEFAULT_FORECAST_MODEL, forecast_metadata, load_forecast_pair
-from steel_energy_mlops.forecast_routing import build_forecast_routes
+from steel_energy_mlops.forecast_routing import ForecastRoute, build_forecast_routes
 from steel_energy_mlops.monitoring import MINIMUM_ROWS, DRIFT_THRESHOLD, REPORT_DECIMAL_PLACES
-from steel_energy_mlops.monitoring import _drift_report, _refresh_decision, validate_monitor_options
+from steel_energy_mlops.monitoring import (
+    build_drift_report as _drift_report,
+    monitor_refresh_decision as _refresh_decision,
+    validate_monitor_options,
+)
 from steel_energy_mlops.tracking import DEFAULT_WORKSPACE, champion_version, open_store, store_client
 from steel_energy_mlops.training_data import load_training_partition
 
@@ -42,7 +49,12 @@ INTERPRETATION = (
 )
 
 
-def _frame(routes, predictions) -> pd.DataFrame:
+class _ModelOrigin(TypedDict):
+    model_version: str
+    publication_run_id: str
+
+
+def _frame(routes: Sequence[ForecastRoute], predictions: Iterable[float]) -> pd.DataFrame:
     rows = []
     for route, prediction in zip(routes, predictions, strict=True):
         features = (route.history.values if route.history is not None
@@ -92,7 +104,9 @@ def export_forecast_reference(
             or metadata["validation_sha256"] != preparation["splits"]["validation"]["sha256"]):
         raise DataValidationError("Forecast reference must use the pinned model's training provenance.")
     client = store_client(workspace)
-    evidence = json.loads(Path(client.download_artifacts(metadata["publication_run_id"], "frozen_validation.json"))
+    # load_forecast_pair has validated the publication and its restoration provenance.
+    publication_run_id = cast(str, metadata["publication_run_id"])
+    evidence = json.loads(Path(client.download_artifacts(publication_run_id, "frozen_validation.json"))
                           .read_text())
     context_hash = evidence["plan"]["context_source_sha256"]
     observations = context_observations(source, (train,), context_hash)
@@ -108,8 +122,9 @@ def export_forecast_reference(
                 predictions[indices] = np.maximum(model.predict(features), 0.)
     frame = _frame(routes, predictions)
     _check_frame(frame)
-    origin = metadata.get("restored_from") or {"model_version": metadata["model_version"],
-                                               "publication_run_id": metadata["publication_run_id"]}
+    origin = cast(_ModelOrigin, metadata.get("restored_from") or {
+        "model_version": metadata["model_version"], "publication_run_id": publication_run_id,
+    })
     output.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix=".forecast-reference-", dir=output.parent) as temporary:
         staging = Path(temporary) / "reference"
@@ -158,9 +173,9 @@ def _reference(directory: Path, metadata: dict[str, Any], context_hash: str) -> 
     return frame, manifest
 
 
-def _logged_forecasts(client, run, metadata: dict[str, Any]) -> pd.DataFrame:
+def _logged_forecasts(client: MlflowClient, run: Run, metadata: dict[str, Any]) -> pd.DataFrame:
     try:
-        def read(name):
+        def read(name: str) -> dict[str, Any]:
             return json.loads(Path(client.download_artifacts(run.info.run_id, name)).read_text())
         request, inputs, response = read("request.json"), read("inputs.json"), read("response.json")
         stamps = tuple(datetime.fromisoformat(s) for s in request["timestamps"])
@@ -213,7 +228,10 @@ def _logged_forecasts(client, run, metadata: dict[str, Any]) -> pd.DataFrame:
         raise DataValidationError("Logged forecast artifacts are invalid or incompatible.") from exc
 
 
-def _section(current, reference, columns, categorical, filename: str, run_id: str) -> dict[str, Any]:
+def _section(
+    current: pd.DataFrame, reference: pd.DataFrame, columns: tuple[str, ...], categorical: tuple[str, ...],
+    filename: str, run_id: str,
+) -> dict[str, Any]:
     section = {"current_rows": len(current), "reference_rows": len(reference), "status": "insufficient_data",
                "column_scores": {}, "drifted_columns": [], "html_artifact": None, "methods": {}}
     if min(len(current), len(reference)) < MINIMUM_ROWS:
@@ -253,7 +271,9 @@ def monitor_forecasts(
         lease.release()
 
 
-def _monitor_locked(reference, workspace, model_name, lookback_hours, max_runs, only_if_changed):
+def _monitor_locked(
+    reference: Path, workspace: Path, model_name: str, lookback_hours: int, max_runs: int, only_if_changed: bool,
+) -> dict[str, Any]:
     client, experiment_id = open_store(workspace, EXPERIMENT)
     version = champion_version(client, model_name)
     if version is None:
@@ -308,6 +328,7 @@ def _monitor_locked(reference, workspace, model_name, lookback_hours, max_runs, 
         raw_rows = len(current)
         current = current.drop_duplicates("timestamp", keep="first").sort_values("timestamp").reset_index(drop=True)
         counts = {reason: int((current.routing_reason == reason).sum()) for reason in REASONS}
+        fallback_rows = len(current) - counts["history_ready"]
         summary = {"run_id": run.info.run_id, **metadata, "policy": POLICY, "status": "updated",
                    "reference_source_publication_run_id": manifest["source_publication_run_id"],
                    "reference_sha256": manifest["csv_sha256"],
@@ -316,9 +337,8 @@ def _monitor_locked(reference, workspace, model_name, lookback_hours, max_runs, 
                    "max_runs": max_runs, "run_limit_reached": len(runs) == max_runs,
                    "source_run_ids": [r.info.run_id for r in runs], "raw_rows": raw_rows, "unique_rows": len(current),
                    "duplicate_rows_removed": raw_rows - len(current), "reason_counts": counts,
-                   "history_rows": counts["history_ready"], "fallback_rows": len(current) - counts["history_ready"],
-                   "fallback_share": (None if current.empty
-                                      else (len(current) - counts["history_ready"]) / len(current)),
+                   "history_rows": counts["history_ready"], "fallback_rows": fallback_rows,
+                   "fallback_share": (None if current.empty else fallback_rows / len(current)),
                    "minimum_rows_per_dataset": MINIMUM_ROWS, "drift_threshold": DRIFT_THRESHOLD,
                    "performance_evaluated": False, "test_evaluated": False, "registry_mutated": False,
                    "interpretation": INTERPRETATION}
@@ -331,7 +351,7 @@ def _monitor_locked(reference, workspace, model_name, lookback_hours, max_runs, 
         validate_forecast_summary(summary, metadata, run.info.run_id)
         mlflow.log_params({"train_sha256": metadata["train_sha256"], "reference_sha256": manifest["csv_sha256"]})
         mlflow.log_metrics({"unique_rows": len(current), "history_rows": counts["history_ready"],
-                            "fallback_rows": summary["fallback_rows"],
+                            "fallback_rows": fallback_rows,
                             "duplicate_rows_removed": raw_rows - len(current)})
         mlflow.log_dict(summary, "monitoring_summary.json")
         mlflow.log_dict(manifest, "reference_manifest.json")
@@ -396,3 +416,7 @@ def validate_forecast_summary(summary: Any, metadata: dict[str, Any], run_id: st
     except (KeyError, TypeError, ValueError, AttributeError) as exc:
         raise DataValidationError("Saved forecast monitoring summary is invalid or incompatible.") from exc
     return as_of
+
+
+# Shared interfaces; retain the existing internal names for compatibility.
+load_forecast_reference = _reference

@@ -159,3 +159,9 @@ def initialize_runtime(
                     "run_id": run.info.run_id, "restored": True}
     except Timeout as exc:
         raise DataValidationError("Runtime initialization is blocked by an active training job.") from exc
+
+
+# Shared interfaces; retain the existing internal names for compatibility.
+artifact_hashes = _hashes
+require_matching_data = _require_matching_data
+validate_seed_manifest = _seed_manifest

@@ -48,3 +48,7 @@ def compose_action(root: Path, action: str) -> dict[str, Any]:
                             timeout=1200 if action == "up" else 180, check=True)
     return {"project_name": manifest["project_name"], "action": action, "output": result.stdout,
             "runtime_volume_retained": True}
+
+
+# Shared interfaces; retain the existing internal names for compatibility.
+compose_command = _command

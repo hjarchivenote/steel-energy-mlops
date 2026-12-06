@@ -20,7 +20,7 @@ The local `steel-energy-mlops-runtime-v7.zip` is a **9 November 2026 calendar-ru
 
 ## Run the verified demo
 
-Download the [v1.0.0 runnable demo](https://github.com/hjarchivenote/steel-energy-mlops/releases/tag/v1.0.0): [demo ZIP](https://github.com/hjarchivenote/steel-energy-mlops/releases/download/v1.0.0/steel-energy-mlops-demo-7b4253a.zip) and [SHA256 companion](https://github.com/hjarchivenote/steel-energy-mlops/releases/download/v1.0.0/steel-energy-mlops-demo-7b4253a.zip.sha256). It contains the dataset, prepared partitions and fitted exports needed to run both prediction services and monitoring. Its source is the tested revision `7b4253aabef53dd52a0a64455e2100f2aaca147c`, pinned by the release tag. The downloaded release passed checksum and complete-file verification and installation without GitHub sign-in.
+Download the [v1.0.1 runnable demo](https://github.com/hjarchivenote/steel-energy-mlops/releases/tag/v1.0.1): [demo ZIP](https://github.com/hjarchivenote/steel-energy-mlops/releases/download/v1.0.1/steel-energy-mlops-demo-v1.0.1.zip) and [SHA256 companion](https://github.com/hjarchivenote/steel-energy-mlops/releases/download/v1.0.1/steel-energy-mlops-demo-v1.0.1.zip.sha256). It contains the dataset, prepared partitions and fitted exports needed to run both prediction services and monitoring. The release manifest records its runtime revision, archived assessment source and original model identities. The checksum companion and file manifest support integrity checks before installation. The original `v1.0.0` release remains available for reproducing the frozen assessment.
 
 Use the attached demo ZIP. The source checkout and GitHub's automatic **Source code** archives omit dataset bytes and fitted exports. The older calendar-only runtime ZIP is a historical snapshot. This runnable release is separate from the final Moodle submission archive.
 
@@ -248,10 +248,12 @@ This is a **rolling observed-history assessment with fixed training-only weights
 The [machine-readable final result](experiments/history_15min/final_assessment.json) records MLflow run `e880e52319384fa891e4ed72385383c4` in the local `artifacts/final-evaluation/mlflow` store. It includes every reference check and prespecified slice. The run also saves all 750 predictions, actual values, routing decisions, source timestamps, and arrival times. Its protocol SHA-256 is `5c12ea32b95bc2c51daaa9487647b66db794fa754aa0abf72225503f24323b37`. The original serving publication and validation policy are retained; this assessment does not create a new model approval or deployment.
 
 ```bash
-# A fresh reproduction freezes the same identities before opening final targets.
+# For an optional reproduction, use the original v1.0.0 demo source and its supplied data/models.
 python -m experiments.history_15min.evaluate_final freeze --protocol artifacts/final-reproduction/protocol.json
 python -m experiments.history_15min.evaluate_final evaluate --protocol artifacts/final-reproduction/protocol.json --output artifacts/final-reproduction
 ```
+
+The saved assessment remains bound to its original source. Those files are retained as data under `experiments/history_15min/frozen_source/`, with the hashes from the unchanged final protocol. Later runtime changes add type declarations and public names for shared helpers. The [compatibility record](experiments/history_15min/runtime_source_compatibility.json) pins their current hashes; CI compares their algorithm bodies with the archived source. The model weights, original protocol and recorded final result remain unchanged. The final evaluator still requires its original source hashes, so reproduce that assessment from the `v1.0.0` source rather than treating this typing update as a new evaluation.
 
 Existing protocols refuse overwrites; completed outputs are reused after integrity checks without reopening the final labels. Incomplete attempts cannot silently start a second assessment. Reproductions of these fixed decisions are not new independent evaluations. The final cohort is now assessed and must not be used to adjust this model or its criteria; a future model change needs a separate development and evaluation plan.
 
@@ -533,7 +535,7 @@ After restoring the data and the three verified exports described below, build a
 python -m steel_energy_mlops.release_packaging
 ```
 
-The command writes `artifacts/releases/steel-energy-mlops-demo-<revision>.zip` and its `.zip.sha256` sidecar, refusing to overwrite an existing release. The archive contains exactly one Git revision, the original 5,000-row cohort, its prepared train/validation/test files, original continuous context, the calendar champion, the frozen forecast pair, and its training-only monitoring reference. It includes the recorded final and supplementary assessment snapshots. The experimental midnight rule is **not deployed**. The builder checks source, model and data identities against the original final protocol before labeling the active forecast with its 6.5291 kWh final MAE.
+The command writes `artifacts/releases/steel-energy-mlops-demo-<revision>.zip` and its `.zip.sha256` sidecar, refusing to overwrite an existing release. The archive contains one runtime Git revision, the original 5,000-row cohort, its prepared train/validation/test files, original continuous context, the calendar champion, the frozen forecast pair, and its training-only monitoring reference. It also retains the assessed source files and recorded final and supplementary results. The experimental midnight rule is **not deployed**. The builder verifies the archived assessment source, the separately approved runtime fingerprints, and the original model/data identities before carrying the recorded 6.5291 kWh final MAE. It does not calculate a new performance result.
 
 The archive excludes the local experiment databases, virtual environments, caches, Git internals and user environment files. A generated `.env` contains only the isolated demo project name, local ports and a five-second monitoring interval. Its project name is `steel-energy-demo-<revision>`, so its image, containers and runtime volume are separate from the development stack. The `release-manifest.json` records every file's checksum and the source commit. The `--verify` option accepts an archive path and checks its complete membership and hashes before extraction. No fitting, tuning or final-test scoring occurs during packaging.
 
@@ -702,7 +704,7 @@ Activate the virtual environment, then run:
 python -m pre_commit run --all-files
 ```
 
-The same checks run automatically before local commits and in GitHub Actions: Flake8 for Python files, Pyright standard mode for `src/`, pytest with branch coverage, and separate minimum 95% coverage gates for `src/` and `tests/`. No application or test files are omitted from coverage.
+The same checks run automatically before local commits and in GitHub Actions: Flake8 for Python files, the coursework's Pyright mild-strict configuration for `src/`, pytest with branch coverage, and separate minimum 95% coverage gates for `src/` and `tests/`. The four permitted Pyright exceptions are listed in `pyproject.toml`; the remaining strict checks stay enabled. No application or test files are omitted from coverage.
 
 Changes to runtime source, Docker configuration, dependencies, or the integration-test fixtures also trigger a Compose smoke test in pre-commit. GitHub Actions runs it through the same hooks on pull requests and pushes to `main`. Numerical libraries use one thread, matching the runtime budget; feature-branch uploads do not duplicate a pull-request run. The test generates 5,000 synthetic observations, trains and exports a Ridge model, builds the application image, and starts the API and MLflow with a new volume and dynamically assigned local ports. It verifies model readiness, non-root execution, prediction values, recorded prediction artifacts, Evidently HTML generation from 100 HTTP prediction rows, and completion of a training request that retains the incumbent. It also restarts the API with a completed legacy job left running under an unrelated PID, verifies recovery, and admits another training request. The test cleans up its project containers, volume, network, and image.
 
@@ -731,7 +733,7 @@ The tests cover invalid data, chronological isolation, feature leakage, reproduc
 | Quality | Tests, coverage, Flake8, Pyright, pre-commit, GitHub Actions | Implemented for current application code |
 | Optional extension | Airflow orchestration and full-dataset analysis | Planned |
 
-The implemented application must maintain separate 95% coverage gates for source and test code, Pyright standard mode, and Flake8 compliance. Container startup, HTTP training/prediction, and state retention are checked against the running local stack. Streamlit AppTest covers dashboard states and refresh behavior; the Compose smoke test checks the dashboard with a saved Evidently report and verifies its read-only runtime mount.
+The implemented application must maintain separate 95% coverage gates for source and test code, the coursework's Pyright mild-strict checks, and Flake8 compliance. Container startup, HTTP training/prediction, and state retention are checked against the running local stack. Streamlit AppTest covers dashboard states and refresh behavior; the Compose smoke test checks the dashboard with a saved Evidently report and verifies its read-only runtime mount.
 
 ## Development workflow
 

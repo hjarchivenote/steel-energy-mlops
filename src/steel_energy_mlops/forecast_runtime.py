@@ -15,10 +15,17 @@ import numpy as np
 from steel_energy_mlops.data import DataValidationError
 from steel_energy_mlops.features import calendar_features
 from steel_energy_mlops.forecast_inputs import FORECAST_FEATURE_CONTRACT
-from steel_energy_mlops.forecast_models import DEFAULT_FORECAST_MODEL, _digest, load_forecast_pair
+from steel_energy_mlops.forecast_models import (
+    DEFAULT_FORECAST_MODEL,
+    forecast_digest as _digest,
+    load_forecast_pair,
+)
 from steel_energy_mlops.forecast_models import publish_forecast_pair, require_forecast_bundle
 from steel_energy_mlops.model_io import load_checked_model
-from steel_energy_mlops.runtime import _hashes, _require_matching_data
+from steel_energy_mlops.runtime import (
+    artifact_hashes as _hashes,
+    require_matching_data as _require_matching_data,
+)
 from steel_energy_mlops.tracking import DEFAULT_MODEL, champion_version, store_client, validate_model_name
 from steel_energy_mlops.training_data import load_training_data
 
@@ -105,3 +112,7 @@ def initialize_forecast_runtime(
     result = publish_forecast_pair(history, calendar, example, evidence, workspace, model_name,
                                    training_cutoff=bundle["train_last_timestamp"], restored_from=origin)
     return {**result, "restored": True, "training_performed": False, "restored_from": origin}
+
+
+# Shared interfaces; retain the existing internal names for compatibility.
+load_forecast_seed = _seed

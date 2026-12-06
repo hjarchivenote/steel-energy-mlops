@@ -7,7 +7,11 @@ from pathlib import Path
 
 import numpy as np
 
-from steel_energy_mlops.data import SOURCE_COLUMNS, DataValidationError, _parse_record
+from steel_energy_mlops.data import (
+    SOURCE_COLUMNS,
+    DataValidationError,
+    parse_energy_record as _parse_record,
+)
 from steel_energy_mlops.forecast_inputs import AvailableObservation, ForecastInput, build_forecast_inputs
 from steel_energy_mlops.training_data import Partition
 

@@ -206,3 +206,7 @@ def _train_locked(
         client.set_registered_model_alias(model_name, "champion", registered.version)
     summary["promoted"] = decision.eligible
     return summary
+
+
+# Shared interfaces; retain the existing internal names for compatibility.
+git_provenance = _git_provenance

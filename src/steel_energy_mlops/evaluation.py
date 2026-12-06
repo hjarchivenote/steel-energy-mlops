@@ -2,7 +2,7 @@
 
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import mlflow
 from mlflow.sklearn import load_model
@@ -133,7 +133,7 @@ def evaluate_champion(
                            "selected_reference": reference_name, "profile_granularity": "weekday_hour",
                            "profile_backoff": "weekday_hour,day_type_hour,hour,global"})
         for row in comparison:
-            mlflow.log_metrics({f"{row['model']}_{metric}": row[metric] for metric in
+            mlflow.log_metrics({f"{row['model']}_{metric}": cast(float, row[metric]) for metric in
                                 ("mae", "rmse", "bias_kwh", "p95_absolute_error_kwh")})
         mlflow.log_dict(summary, "validation_summary.json")
         mlflow.log_dict(data.manifest, "data/preparation_manifest.json")

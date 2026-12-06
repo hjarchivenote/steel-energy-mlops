@@ -12,18 +12,35 @@ from typing import Any
 import zipfile
 
 from steel_energy_mlops.data import DataValidationError
-from steel_energy_mlops.release_archive import PREFIX, _safe, _sha, verify_package
-from steel_energy_mlops.forecast_models import DEFAULT_FORECAST_MODEL, _digest
-from steel_energy_mlops.forecast_monitoring import _reference
-from steel_energy_mlops.forecast_runtime import _seed
-from steel_energy_mlops.runtime import _require_matching_data, _seed_manifest
+from steel_energy_mlops.release_archive import (
+    PREFIX,
+    is_safe_archive_path as _safe,
+    sha256_bytes as _sha,
+    verify_package,
+)
+from steel_energy_mlops.forecast_models import (
+    DEFAULT_FORECAST_MODEL,
+    forecast_digest as _digest,
+)
+from steel_energy_mlops.forecast_monitoring import (
+    load_forecast_reference as _reference,
+)
+from steel_energy_mlops.forecast_runtime import (
+    load_forecast_seed as _seed,
+)
+from steel_energy_mlops.runtime import (
+    require_matching_data as _require_matching_data,
+    validate_seed_manifest as _seed_manifest,
+)
 from steel_energy_mlops.tracking import DEFAULT_MODEL
 from steel_energy_mlops.training_data import load_training_data
+from steel_energy_mlops.source_provenance import verify_assessment_sources
 
 REQUIRED = ("Dockerfile", "compose.yaml", "README.md", "pyproject.toml", "requirements.txt",
             "dashboard/app.py", "src/steel_energy_mlops/cli.py",
             "src/steel_energy_mlops/release_packaging.py", "src/steel_energy_mlops/release_archive.py",
-            "experiments/history_15min/final_protocol.json", "experiments/history_15min/final_assessment.json")
+            "experiments/history_15min/final_protocol.json", "experiments/history_15min/final_assessment.json",
+            "src/steel_energy_mlops/source_provenance.py")
 
 
 def _snapshot(root: Path) -> tuple[str, dict[str, bytes]]:
@@ -93,6 +110,7 @@ def _inputs(root: Path, payload: dict[str, bytes], expected_rows: int) -> dict[s
     final = json.loads(payload["experiments/history_15min/final_assessment.json"])
     protocol_bytes = payload["experiments/history_15min/final_protocol.json"]
     protocol = json.loads(protocol_bytes)
+    source_identity = verify_assessment_sources(payload, protocol["source_sha256"])
     if (final["protocol_sha256"] != _sha(protocol_bytes) or protocol["seed_sha256"] != _digest(forecast)
             or final["publication_run_id"] != forecast["source_run_id"]
             or final["model_version"] != forecast["source_version"]
@@ -110,12 +128,9 @@ def _inputs(root: Path, payload: dict[str, bytes], expected_rows: int) -> dict[s
             or protocol["model_version"] != forecast["source_version"]
             or protocol["evidence_run_id"] != bundle["evidence_run_id"]
             or protocol["preparation_manifest_sha256"] != _sha(payload["data/processed/manifest.json"])
-            or not protocol["source_sha256"]
-            or any(name not in payload or _sha(payload[name]) != digest
-                   for name, digest in protocol["source_sha256"].items())
             or protocol["requirements_sha256"] != _sha(payload["requirements.txt"])):
         raise DataValidationError("The packaged weights, source or data do not support the stated final result.")
-    return {"calendar_source_version": calendar["source_version"],
+    return {**source_identity, "calendar_source_version": calendar["source_version"],
             "calendar_source_run_id": calendar["source_run_id"],
             "forecast_source_version": forecast["source_version"],
             "forecast_source_run_id": forecast["source_run_id"],

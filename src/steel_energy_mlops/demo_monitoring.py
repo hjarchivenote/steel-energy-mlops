@@ -7,7 +7,9 @@ import time
 from typing import Any
 
 from steel_energy_mlops.data import DataValidationError
-from steel_energy_mlops.demo_compose import _command
+from steel_energy_mlops.demo_compose import (
+    compose_command as _command,
+)
 from steel_energy_mlops.demo_config import compose_environment, load_demo
 
 SNAPSHOT = """

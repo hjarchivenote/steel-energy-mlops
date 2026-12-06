@@ -39,10 +39,14 @@ def watch_monitoring(
         raise DataValidationError("Monitoring interval must be between 1 and 3600 seconds.")
     install_handlers = stop is None
     stop = Event() if stop is None else stop
+
+    def request_stop(*_: object) -> None:
+        stop.set()
+
     previous_handlers = {}
     if install_handlers:
         for name in (signal.SIGTERM, signal.SIGINT):
-            previous_handlers[name] = signal.signal(name, lambda *_: stop.set())
+            previous_handlers[name] = signal.signal(name, request_stop)
     try:
         while not stop.is_set():
             try:

@@ -8,7 +8,7 @@ repos:
         pass_filenames: false
         always_run: true
       - id: pyright
-        name: Pyright (src, standard)
+        name: Pyright (src, mild strict)
         entry: python -m pyright
         language: system
         pass_filenames: false
